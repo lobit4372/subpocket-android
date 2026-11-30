@@ -1,0 +1,1664 @@
+<!DOCTYPE html>
+<html lang="tr">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+<title>SubPocket - Altyazı Editörü</title>
+<style>
+  :root {
+    --bg: #0f1117;
+    --panel: #171a23;
+    --card: #1e222e;
+    --border: #2b3142;
+    --accent: #3b82f6;
+    --accent2: #fbbf24;
+    --danger: #ef4444;
+    --ok: #22c55e;
+    --text: #f3f4f6;
+    --muted: #9ca3af;
+  }
+
+  * { box-sizing: border-box; -webkit-tap-highlight-color: transparent; }
+
+  body {
+    margin: 0;
+    background: var(--bg);
+    color: var(--text);
+    font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
+    display: flex;
+    flex-direction: column;
+    height: 100vh;
+    overflow: hidden;
+  }
+
+  /* Top Bar */
+  .topbar {
+    background: var(--panel);
+    border-bottom: 1px solid var(--border);
+    padding: 8px 10px;
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 8px;
+    flex-shrink: 0;
+  }
+
+  .file-info {
+    display: flex;
+    align-items: center;
+    gap: 6px;
+    min-width: 0;
+    flex: 1;
+  }
+
+  .file-name {
+    font-weight: 700;
+    font-size: 14px;
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
+  }
+
+  .badge {
+    font-size: 10px;
+    font-weight: 800;
+    padding: 2px 6px;
+    border-radius: 6px;
+    background: rgba(59, 130, 246, 0.2);
+    color: #60a5fa;
+    border: 1px solid rgba(59, 130, 246, 0.4);
+    flex-shrink: 0;
+  }
+
+  .dirty-dot {
+    width: 8px;
+    height: 8px;
+    border-radius: 50%;
+    background: var(--accent2);
+    display: none;
+    flex-shrink: 0;
+  }
+  .dirty-dot.show { display: inline-block; }
+
+  .top-actions {
+    display: flex;
+    gap: 6px;
+    flex-shrink: 0;
+  }
+
+  button, select, input, textarea {
+    font-family: inherit;
+  }
+
+  .btn {
+    background: var(--card);
+    color: var(--text);
+    border: 1px solid var(--border);
+    border-radius: 8px;
+    padding: 7px 10px;
+    font-size: 12px;
+    font-weight: 700;
+    cursor: pointer;
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    gap: 4px;
+  }
+  .btn:active { opacity: 0.75; }
+  .btn.primary { background: var(--accent); border-color: var(--accent); color: #fff; }
+  .btn.warn { background: rgba(251, 191, 36, 0.15); border-color: rgba(251, 191, 36, 0.4); color: var(--accent2); }
+  .btn.danger { background: rgba(239, 68, 68, 0.15); border-color: rgba(239, 68, 68, 0.4); color: #fca5a5; }
+  .btn.sm { padding: 5px 8px; font-size: 11px; }
+
+  /* Tabs */
+  .nav-tabs {
+    display: grid;
+    grid-template-columns: repeat(4, 1fr);
+    background: var(--panel);
+    border-bottom: 1px solid var(--border);
+    flex-shrink: 0;
+  }
+
+  .nav-tabs button {
+    background: transparent;
+    border: 0;
+    border-bottom: 2px solid transparent;
+    color: var(--muted);
+    padding: 10px 4px;
+    font-size: 12px;
+    font-weight: 700;
+    cursor: pointer;
+  }
+
+  .nav-tabs button.active {
+    color: #60a5fa;
+    border-bottom-color: var(--accent);
+    background: rgba(59, 130, 246, 0.08);
+  }
+
+  /* Main View */
+  .main {
+    flex: 1;
+    overflow-y: auto;
+    padding: 10px;
+  }
+
+  .tab-pane { display: none; }
+  .tab-pane.active { display: block; }
+
+  /* Search & Filter */
+  .search-row {
+    display: flex;
+    gap: 6px;
+    margin-bottom: 8px;
+  }
+
+  .input {
+    width: 100%;
+    background: var(--panel);
+    color: var(--text);
+    border: 1px solid var(--border);
+    border-radius: 8px;
+    padding: 8px 10px;
+    font-size: 13px;
+    outline: none;
+  }
+  .input:focus { border-color: var(--accent); }
+
+  .chips {
+    display: flex;
+    gap: 6px;
+    overflow-x: auto;
+    padding-bottom: 8px;
+    scrollbar-width: none;
+  }
+  .chips::-webkit-scrollbar { display: none; }
+
+  .chip {
+    flex: 0 0 auto;
+    background: var(--panel);
+    color: var(--muted);
+    border: 1px solid var(--border);
+    border-radius: 999px;
+    padding: 5px 10px;
+    font-size: 11px;
+    font-weight: 700;
+    cursor: pointer;
+  }
+  .chip.active {
+    background: rgba(59, 130, 246, 0.2);
+    color: #93c5fd;
+    border-color: var(--accent);
+  }
+
+  /* Line Cards */
+  .line-card {
+    background: var(--panel);
+    border: 1px solid var(--border);
+    border-left: 3px solid transparent;
+    border-radius: 10px;
+    padding: 9px 10px;
+    margin-bottom: 7px;
+    cursor: pointer;
+  }
+  .line-card.selected {
+    border-color: var(--accent);
+    border-left-color: var(--accent);
+    background: #1a2133;
+  }
+  .line-card.is-comment {
+    opacity: 0.65;
+    border-left-color: var(--muted);
+  }
+  .line-meta {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    font-size: 11px;
+    color: var(--muted);
+    margin-bottom: 4px;
+    gap: 6px;
+  }
+  .line-times {
+    font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
+    color: #93c5fd;
+  }
+  .cps-badge {
+    font-weight: 800;
+    padding: 1px 5px;
+    border-radius: 4px;
+    font-size: 10px;
+  }
+  .cps-ok { background: rgba(34, 197, 94, 0.15); color: #86efac; }
+  .cps-warn { background: rgba(251, 191, 36, 0.18); color: #fde047; }
+  .cps-bad { background: rgba(239, 68, 68, 0.2); color: #fca5a5; }
+
+  .line-text {
+    font-size: 13.5px;
+    line-height: 1.4;
+    word-break: break-word;
+  }
+  .tag-pill {
+    color: var(--accent2);
+    font-size: 11px;
+    font-family: monospace;
+  }
+
+  /* Line Editor Modal/Drawer */
+  .editor-drawer {
+    position: fixed;
+    inset: 0;
+    background: rgba(0, 0, 0, 0.7);
+    z-index: 50;
+    display: none;
+    flex-direction: column;
+    justify-content: flex-end;
+  }
+  .editor-drawer.open { display: flex; }
+
+  .editor-sheet {
+    background: var(--panel);
+    border-top: 1px solid var(--border);
+    border-radius: 16px 16px 0 0;
+    padding: 14px;
+    max-height: 88vh;
+    overflow-y: auto;
+  }
+
+  .sheet-header {
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    margin-bottom: 10px;
+  }
+
+  .grid-2 {
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+    gap: 8px;
+    margin-bottom: 8px;
+  }
+
+  .field-label {
+    display: block;
+    font-size: 11px;
+    color: var(--muted);
+    font-weight: 700;
+    margin-bottom: 3px;
+  }
+
+  .nudge-row {
+    display: flex;
+    gap: 4px;
+    margin-top: 4px;
+  }
+
+  textarea.input {
+    min-height: 86px;
+    resize: vertical;
+    line-height: 1.4;
+  }
+
+  /* Section Box */
+  .box {
+    background: var(--panel);
+    border: 1px solid var(--border);
+    border-radius: 12px;
+    padding: 12px;
+    margin-bottom: 12px;
+  }
+  .box h3 {
+    margin: 0 0 10px;
+    font-size: 14px;
+    color: #93c5fd;
+  }
+
+  /* Alignment 3x3 grid */
+  .align-grid {
+    display: grid;
+    grid-template-columns: repeat(3, 38px);
+    gap: 4px;
+  }
+  .align-grid button {
+    height: 34px;
+    background: var(--card);
+    border: 1px solid var(--border);
+    color: var(--muted);
+    border-radius: 6px;
+    font-weight: 700;
+    cursor: pointer;
+  }
+  .align-grid button.active {
+    background: var(--accent);
+    color: #fff;
+    border-color: var(--accent);
+  }
+
+  /* Style Preview */
+  .preview-stage {
+    background: radial-gradient(circle at center, #1e293b, #090b10);
+    border: 1px solid var(--border);
+    border-radius: 10px;
+    height: 140px;
+    position: relative;
+    padding: 12px;
+    display: flex;
+    overflow: hidden;
+    margin-top: 10px;
+  }
+  .preview-sub {
+    max-width: 100%;
+    word-break: break-word;
+    line-height: 1.25;
+  }
+
+  /* Video Preview */
+  .video-box {
+    position: relative;
+    background: #000;
+    border-radius: 10px;
+    overflow: hidden;
+    margin-top: 8px;
+  }
+  .video-box video {
+    width: 100%;
+    max-height: 230px;
+    display: block;
+  }
+  .video-sub-overlay {
+    position: absolute;
+    left: 8%;
+    right: 8%;
+    bottom: 12%;
+    text-align: center;
+    color: #fff;
+    font-weight: 700;
+    font-size: 15px;
+    text-shadow: -1px -1px 0 #000, 1px -1px 0 #000, -1px 1px 0 #000, 1px 1px 0 #000, 0 2px 4px #000;
+    pointer-events: none;
+  }
+
+  .toast {
+    position: fixed;
+    bottom: 18px;
+    left: 50%;
+    transform: translateX(-50%);
+    background: #111827;
+    color: #fff;
+    border: 1px solid var(--accent);
+    padding: 8px 14px;
+    border-radius: 999px;
+    font-size: 12px;
+    font-weight: 700;
+    z-index: 100;
+    display: none;
+  }
+  .toast.show { display: block; }
+</style>
+</head>
+<body>
+
+  <div class="topbar">
+    <div class="file-info">
+      <span class="dirty-dot" id="dirtyDot"></span>
+      <span class="file-name" id="fileNameLabel">ornek_altyazi.ass</span>
+      <span class="badge" id="formatBadge">ASS</span>
+    </div>
+    <div class="top-actions">
+      <button class="btn sm" id="btnUndo" title="Geri Al">↶</button>
+      <button class="btn sm" id="btnOpen">Aç</button>
+      <button class="btn sm primary" id="btnSave">Kaydet</button>
+      <button class="btn sm" id="btnSaveAs">Farklı</button>
+    </div>
+  </div>
+
+  <div class="nav-tabs" id="navTabs">
+    <button class="active" data-tab="lines">Satırlar</button>
+    <button data-tab="sync">Zaman / FPS</button>
+    <button data-tab="styles">Stiller</button>
+    <button data-tab="tools">Araçlar</button>
+  </div>
+
+  <div class="main">
+    <!-- TAB 1: LINES -->
+    <div class="tab-pane active" id="tab-lines">
+      <div class="search-row">
+        <input class="input" id="searchInput" type="search" placeholder="Metin, aktör veya stil ara...">
+        <button class="btn primary" id="btnNewLine">+ Satır</button>
+      </div>
+      <div class="chips" id="filterChips">
+        <button class="chip active" data-filter="all">Tümü (<span id="cntAll">0</span>)</button>
+        <button class="chip" data-filter="fast">Hızlı &gt;20 CPS (<span id="cntFast">0</span>)</button>
+        <button class="chip" data-filter="overlap">Çakışan (<span id="cntOverlap">0</span>)</button>
+        <button class="chip" data-filter="comment">Yorumlar (<span id="cntComment">0</span>)</button>
+      </div>
+      <div id="linesContainer"></div>
+    </div>
+
+    <!-- TAB 2: SYNC / FPS -->
+    <div class="tab-pane" id="tab-sync">
+      <div class="box">
+        <h3>Zaman Kaydırma (Shift Times)</h3>
+        <div class="grid-2">
+          <div>
+            <label class="field-label">Miktar (milisaniye)</label>
+            <input class="input" id="shiftMs" type="number" value="500" step="50">
+          </div>
+          <div>
+            <label class="field-label">Hedef</label>
+            <select class="input" id="shiftTarget">
+              <option value="both">Başlangıç + Bitiş</option>
+              <option value="start">Sadece Başlangıç</option>
+              <option value="end">Sadece Bitiş</option>
+            </select>
+          </div>
+        </div>
+        <label class="field-label">Kapsam</label>
+        <select class="input" id="shiftScope" style="margin-bottom:8px">
+          <option value="all">Tüm Satırlar</option>
+          <option value="from">Seçili Satırdan İtibaren</option>
+          <option value="selected">Sadece Seçili Satır</option>
+        </select>
+        <div class="chips" style="padding-bottom:6px">
+          <button class="btn sm" onclick="applyShift(-1000)">-1.0s</button>
+          <button class="btn sm" onclick="applyShift(-500)">-500ms</button>
+          <button class="btn sm" onclick="applyShift(-100)">-100ms</button>
+          <button class="btn sm" onclick="applyShift(100)">+100ms</button>
+          <button class="btn sm" onclick="applyShift(500)">+500ms</button>
+          <button class="btn sm" onclick="applyShift(1000)">+1.0s</button>
+        </div>
+        <div class="grid-2" style="margin-top:6px">
+          <button class="btn danger" id="btnShiftBack">← Geri Kaydır</button>
+          <button class="btn primary" id="btnShiftFwd">İleri Kaydır →</button>
+        </div>
+      </div>
+
+      <div class="box">
+        <h3>FPS Dönüştürücü</h3>
+        <div class="grid-2">
+          <div>
+            <label class="field-label">Kaynak FPS</label>
+            <input class="input" id="fpsFrom" type="number" step="0.001" value="23.976">
+          </div>
+          <div>
+            <label class="field-label">Hedef FPS</label>
+            <input class="input" id="fpsTo" type="number" step="0.001" value="25.000">
+          </div>
+        </div>
+        <div class="chips">
+          <button class="chip" onclick="setFps(23.976, 25)">23.976 → 25</button>
+          <button class="chip" onclick="setFps(25, 23.976)">25 → 23.976</button>
+          <button class="chip" onclick="setFps(23.976, 24)">23.976 → 24</button>
+          <button class="chip" onclick="setFps(29.97, 23.976)">29.97 → 23.976</button>
+        </div>
+        <button class="btn primary" style="width:100%;margin-top:6px" id="btnApplyFps">FPS Dönüşümünü Uygula</button>
+      </div>
+
+      <div class="box">
+        <h3>Otomatik Zaman Düzeltme</h3>
+        <button class="btn warn" style="width:100%" id="btnFixOverlaps">Çakışan Zamanları Düzelt</button>
+      </div>
+    </div>
+
+    <!-- TAB 3: STYLES (ASS) -->
+    <div class="tab-pane" id="tab-styles">
+      <div class="box">
+        <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:8px">
+          <h3 style="margin:0">[V4+ Styles] Düzenleyici</h3>
+          <div style="display:flex;gap:6px">
+            <button class="btn sm primary" id="btnNewStyle">+ Yeni</button>
+            <button class="btn sm danger" id="btnDelStyle">Sil</button>
+          </div>
+        </div>
+        <select class="input" id="styleSelect" style="margin-bottom:10px"></select>
+
+        <div class="grid-2">
+          <div>
+            <label class="field-label">Stil Adı</label>
+            <input class="input" id="stName">
+          </div>
+          <div>
+            <label class="field-label">Font Adı</label>
+            <input class="input" id="stFont" list="fontPresets">
+            <datalist id="fontPresets">
+              <option value="Arial">
+              <option value="Trebuchet MS">
+              <option value="Roboto">
+              <option value="Open Sans">
+              <option value="BAKRSIGN">
+              <option value="BrushType-SemiBold">
+            </datalist>
+          </div>
+        </div>
+
+        <div class="grid-2">
+          <div>
+            <label class="field-label">Font Boyutu</label>
+            <input class="input" id="stSize" type="number">
+          </div>
+          <div>
+            <label class="field-label">Kalınlık / Kenarlık / Gölge</label>
+            <div style="display:flex;gap:6px">
+              <button class="btn sm" id="stBoldBtn" style="flex:1">B</button>
+              <button class="btn sm" id="stItalicBtn" style="flex:1">I</button>
+              <input class="input" id="stOutline" type="number" step="0.5" title="Outline" style="width:55px;padding:4px 6px">
+              <input class="input" id="stShadow" type="number" step="0.5" title="Shadow" style="width:55px;padding:4px 6px">
+            </div>
+          </div>
+        </div>
+
+        <div class="grid-2">
+          <div>
+            <label class="field-label">Ana Renk / Kenarlık / Gölge</label>
+            <div style="display:flex;gap:8px;align-items:center">
+              <input type="color" id="stPrimaryCol" title="PrimaryColour">
+              <input type="color" id="stOutlineCol" title="OutlineColour">
+              <input type="color" id="stBackCol" title="BackColour">
+            </div>
+          </div>
+          <div>
+            <label class="field-label">Hizalama (Numpad)</label>
+            <div class="align-grid" id="alignGrid">
+              <button data-a="7">7</button><button data-a="8">8</button><button data-a="9">9</button>
+              <button data-a="4">4</button><button data-a="5">5</button><button data-a="6">6</button>
+              <button data-a="1">1</button><button data-a="2">2</button><button data-a="3">3</button>
+            </div>
+          </div>
+        </div>
+
+        <div class="grid-2" style="margin-top:8px">
+          <div>
+            <label class="field-label">Kenar Boşluğu (Sol / Sağ / Dikey)</label>
+            <div style="display:flex;gap:4px">
+              <input class="input" id="stMarginL" type="number" style="padding:6px">
+              <input class="input" id="stMarginR" type="number" style="padding:6px">
+              <input class="input" id="stMarginV" type="number" style="padding:6px">
+            </div>
+          </div>
+        </div>
+
+        <div class="preview-stage" id="stylePreviewStage">
+          <div class="preview-sub" id="stylePreviewText">Örnek Altyazı Metni — ŞĞÜİÖÇ şğüıöç</div>
+        </div>
+      </div>
+    </div>
+
+    <!-- TAB 4: TOOLS & VIDEO -->
+    <div class="tab-pane" id="tab-tools">
+      <div class="box">
+        <h3>Bul ve Değiştir (Find &amp; Replace)</h3>
+        <input class="input" id="findText" placeholder="Aranacak metin..." style="margin-bottom:6px">
+        <input class="input" id="replaceText" placeholder="Yeni metin..." style="margin-bottom:8px">
+        <div style="display:flex;gap:12px;align-items:center;margin-bottom:8px;font-size:12px">
+          <label><input type="checkbox" id="chkRegex"> Regex</label>
+          <label><input type="checkbox" id="chkCase"> Büyük/Küçük Harf Duyarlı</label>
+        </div>
+        <button class="btn primary" style="width:100%" id="btnReplaceAll">Tümünde Değiştir</button>
+      </div>
+
+      <div class="box">
+        <h3>Türkçe &amp; Genel Temizlik</h3>
+        <div class="grid-2">
+          <button class="btn warn" id="btnFixTr">Bozuk TR Karakter Düzelt</button>
+          <button class="btn" id="btnCleanSpaces">Fazla Boşlukları Temizle</button>
+        </div>
+        <div class="grid-2" style="margin-top:6px">
+          <button class="btn" id="btnToAss">SRT → ASS Dönüştür</button>
+          <button class="btn" id="btnToSrt">ASS → SRT Dönüştür</button>
+        </div>
+      </div>
+
+      <div class="box">
+        <h3>Video Önizleme &amp; Zaman Yakalama</h3>
+        <input type="file" id="videoPicker" accept="video/*" class="input">
+        <div class="video-box" id="videoBox" style="display:none">
+          <video id="videoPlayer" controls playsinline></video>
+          <div class="video-sub-overlay" id="videoSubOverlay"></div>
+        </div>
+        <div class="grid-2" style="margin-top:8px">
+          <button class="btn sm" id="btnStampStart">Videodan Başlangıç Al</button>
+          <button class="btn sm" id="btnStampEnd">Videodan Bitiş Al</button>
+        </div>
+      </div>
+
+      <div class="box">
+        <h3>Dosya İşlemleri</h3>
+        <div class="grid-2">
+          <button class="btn" id="btnNewAss">Yeni Boş .ASS</button>
+          <button class="btn" id="btnNewSrt">Yeni Boş .SRT</button>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- LINE EDITOR DRAWER -->
+  <div class="editor-drawer" id="editorDrawer">
+    <div class="editor-sheet">
+      <div class="sheet-header">
+        <strong id="edTitle">Satır #1</strong>
+        <div style="display:flex;gap:6px;align-items:center">
+          <span class="cps-badge cps-ok" id="edCps">0 CPS</span>
+          <button class="btn sm" id="btnCloseDrawer">Kapat ✕</button>
+        </div>
+      </div>
+
+      <div class="grid-2">
+        <div>
+          <label class="field-label">Başlangıç (Start)</label>
+          <input class="input" id="edStart">
+          <div class="nudge-row">
+            <button class="btn sm" onclick="nudgeTime('start', -100)">-0.1s</button>
+            <button class="btn sm" onclick="nudgeTime('start', 100)">+0.1s</button>
+          </div>
+        </div>
+        <div>
+          <label class="field-label">Bitiş (End)</label>
+          <input class="input" id="edEnd">
+          <div class="nudge-row">
+            <button class="btn sm" onclick="nudgeTime('end', -100)">-0.1s</button>
+            <button class="btn sm" onclick="nudgeTime('end', 100)">+0.1s</button>
+          </div>
+        </div>
+      </div>
+
+      <div class="grid-2">
+        <div>
+          <label class="field-label">Stil</label>
+          <select class="input" id="edStyle"></select>
+        </div>
+        <div>
+          <label class="field-label">Aktör / Konuşmacı</label>
+          <input class="input" id="edActor" placeholder="İsteğe bağlı">
+        </div>
+      </div>
+
+      <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:4px">
+        <label class="field-label" style="margin:0">Metin</label>
+        <label style="font-size:12px;color:var(--muted)"><input type="checkbox" id="edComment"> Yorum (Comment)</label>
+      </div>
+      <textarea class="input" id="edText"></textarea>
+
+      <div class="chips" style="margin-top:6px">
+        <button class="chip" onclick="insertTag('\\N')">\N (Satır)</button>
+        <button class="chip" onclick="insertTag('{\\i1}', '{\\i0}')">İtalik</button>
+        <button class="chip" onclick="insertTag('{\\b1}', '{\\b0}')">Kalın</button>
+        <button class="chip" onclick="insertTag('{\\an8}')">Üst {\an8}</button>
+        <button class="chip" onclick="insertTag('{\\fad(300,300)}')">Fade</button>
+      </div>
+
+      <div style="display:grid;grid-template-columns:repeat(4,1fr);gap:6px;margin-top:6px">
+        <button class="btn sm" id="btnDupLine">Çoğalt</button>
+        <button class="btn sm" id="btnSplitLine">Böl</button>
+        <button class="btn sm" id="btnMergeLine">Birleştir</button>
+        <button class="btn sm danger" id="btnDelLine">Sil</button>
+      </div>
+
+      <div class="grid-2" style="margin-top:10px">
+        <button class="btn" id="btnPrevLine">← Önceki</button>
+        <button class="btn primary" id="btnNextLine">Sonraki →</button>
+      </div>
+    </div>
+  </div>
+
+  <div class="toast" id="toast"></div>
+
+<script>
+const STORAGE_KEY = "subpocket_autosave_v1";
+
+const DEFAULT_SAMPLE_ASS = `[Script Info]
+; Script generated by SubPocket
+Title: Ornek Altyazi
+ScriptType: v4.00+
+WrapStyle: 0
+ScaledBorderAndShadow: yes
+PlayResX: 1920
+PlayResY: 1080
+
+[V4+ Styles]
+Format: Name, Fontname, Fontsize, PrimaryColour, SecondaryColour, OutlineColour, BackColour, Bold, Italic, Underline, StrikeOut, ScaleX, ScaleY, Spacing, Angle, BorderStyle, Outline, Shadow, Alignment, MarginL, MarginR, MarginV, Encoding
+Style: Default,Arial,58,&H00FFFFFF,&H000000FF,&H00000000,&H80000000,-1,0,0,0,100,100,0,0,1,2.5,1,2,30,30,35,162
+
+[Events]
+Format: Layer, Start, End, Style, Name, MarginL, MarginR, MarginV, Effect, Text
+Dialogue: 0,0:00:01.00,0:00:04.20,Default,,0,0,0,,SubPocket'e hoş geldin!\\NAltyazı açmak için sağ üstten "Aç" butonuna bas.
+Dialogue: 0,0:00:04.50,0:00:08.00,Default,Not,0,0,0,,{\\i1}Herhangi bir satıra dokunarak{\\i0} zaman ve metin düzenleyebilirsin.
+`;
+
+let state = {
+  fileName: "ornek_altyazi.ass",
+  format: "ass",
+  dirty: false,
+  canOverwrite: false,
+  selectedIdx: 0,
+  filter: "all",
+  search: "",
+  doc: null
+};
+
+let undoStack = [];
+
+function toast(msg) {
+  const el = document.getElementById("toast");
+  el.textContent = msg;
+  el.classList.add("show");
+  clearTimeout(toast._t);
+  toast._t = setTimeout(() => el.classList.remove("show"), 2200);
+}
+
+function pushUndo() {
+  undoStack.push(JSON.stringify(state.doc));
+  if (undoStack.length > 25) undoStack.shift();
+}
+
+function undo() {
+  if (!undoStack.length) {
+    toast("Geri alınacak işlem yok");
+    return;
+  }
+  state.doc = JSON.parse(undoStack.pop());
+  markDirty(true);
+  renderAll();
+  toast("Geri alındı");
+}
+
+function markDirty(val = true) {
+  state.dirty = val;
+  document.getElementById("dirtyDot").classList.toggle("show", val);
+  try {
+    localStorage.setItem(STORAGE_KEY, JSON.stringify({
+      fileName: state.fileName,
+      format: state.format,
+      doc: state.doc
+    }));
+  } catch (e) {}
+}
+
+/* Time helpers (milliseconds) */
+function parseAssTime(s) {
+  const m = String(s).trim().match(/^(\d+):(\d{1,2}):(\d{1,2})[.,](\d{1,3})$/);
+  if (!m) return 0;
+  const h = parseInt(m[1], 10);
+  const min = parseInt(m[2], 10);
+  const sec = parseInt(m[3], 10);
+  const frac = m[4].length === 2 ? parseInt(m[4], 10) * 10 : parseInt(m[4].padEnd(3, "0"), 10);
+  return ((h * 3600) + (min * 60) + sec) * 1000 + frac;
+}
+
+function formatAssTime(ms) {
+  ms = Math.max(0, Math.round(ms));
+  const h = Math.floor(ms / 3600000);
+  const min = Math.floor((ms % 3600000) / 60000);
+  const sec = Math.floor((ms % 60000) / 1000);
+  const cs = Math.floor((ms % 1000) / 10);
+  return `${h}:${String(min).padStart(2, "0")}:${String(sec).padStart(2, "0")}.${String(cs).padStart(2, "0")}`;
+}
+
+function formatSrtTime(ms) {
+  ms = Math.max(0, Math.round(ms));
+  const h = Math.floor(ms / 3600000);
+  const min = Math.floor((ms % 3600000) / 60000);
+  const sec = Math.floor((ms % 60000) / 1000);
+  const rem = ms % 1000;
+  return `${String(h).padStart(2, "0")}:${String(min).padStart(2, "0")}:${String(sec).padStart(2, "0")},${String(rem).padStart(3, "0")}`;
+}
+
+/* Parse ASS & SRT */
+function parseAss(text) {
+  const lines = text.replace(/\r\n/g, "\n").replace(/\r/g, "\n").split("\n");
+  let section = "";
+  const scriptInfo = [];
+  const otherSections = [];
+  let currentOther = null;
+  let styleFormat = ["Name","Fontname","Fontsize","PrimaryColour","SecondaryColour","OutlineColour","BackColour","Bold","Italic","Underline","StrikeOut","ScaleX","ScaleY","Spacing","Angle","BorderStyle","Outline","Shadow","Alignment","MarginL","MarginR","MarginV","Encoding"];
+  const styles = [];
+  let eventFormat = ["Layer","Start","End","Style","Name","MarginL","MarginR","MarginV","Effect","Text"];
+  const events = [];
+
+  for (const raw of lines) {
+    const trimmed = raw.trim();
+    const secMatch = trimmed.match(/^\[(.+)\]$/);
+    if (secMatch) {
+      section = secMatch[1];
+      if (!["Script Info", "V4+ Styles", "Events"].includes(section)) {
+        currentOther = { name: section, lines: [] };
+        otherSections.push(currentOther);
+      } else {
+        currentOther = null;
+      }
+      continue;
+    }
+
+    if (section === "Script Info" || section === "") {
+      if (raw !== "" || scriptInfo.length > 0) scriptInfo.push(raw);
+    } else if (section === "V4+ Styles") {
+      if (trimmed.startsWith("Format:")) {
+        styleFormat = trimmed.slice(7).split(",").map(x => x.trim());
+      } else if (trimmed.startsWith("Style:")) {
+        const vals = trimmed.slice(6).split(",");
+        const obj = {};
+        styleFormat.forEach((k, i) => obj[k] = (vals[i] ?? "").trim());
+        styles.push(obj);
+      }
+    } else if (section === "Events") {
+      if (trimmed.startsWith("Format:")) {
+        eventFormat = trimmed.slice(7).split(",").map(x => x.trim());
+      } else if (trimmed.startsWith("Dialogue:") || trimmed.startsWith("Comment:")) {
+        const isComment = trimmed.startsWith("Comment:");
+        const rest = trimmed.slice(isComment ? 8 : 9).trimStart();
+        const parts = [];
+        let startIdx = 0;
+        for (let i = 0; i < eventFormat.length - 1; i++) {
+          const comma = rest.indexOf(",", startIdx);
+          if (comma === -1) break;
+          parts.push(rest.slice(startIdx, comma).trim());
+          startIdx = comma + 1;
+        }
+        parts.push(rest.slice(startIdx));
+        const obj = { comment: isComment };
+        eventFormat.forEach((k, i) => obj[k] = parts[i] ?? "");
+        obj.startMs = parseAssTime(obj.Start || "0:00:00.00");
+        obj.endMs = parseAssTime(obj.End || "0:00:00.00");
+        events.push(obj);
+      }
+    } else if (currentOther) {
+      currentOther.lines.push(raw);
+    }
+  }
+
+  if (styles.length === 0) {
+    styles.push(defaultStyleObj("Default"));
+  }
+
+  return { scriptInfo, otherSections, styleFormat, styles, eventFormat, events };
+}
+
+function defaultStyleObj(name = "Default") {
+  return {
+    Name: name, Fontname: "Arial", Fontsize: "58",
+    PrimaryColour: "&H00FFFFFF", SecondaryColour: "&H000000FF",
+    OutlineColour: "&H00000000", BackColour: "&H80000000",
+    Bold: "-1", Italic: "0", Underline: "0", StrikeOut: "0",
+    ScaleX: "100", ScaleY: "100", Spacing: "0", Angle: "0",
+    BorderStyle: "1", Outline: "2.5", Shadow: "1", Alignment: "2",
+    MarginL: "30", MarginR: "30", MarginV: "35", Encoding: "162"
+  };
+}
+
+function parseSrt(text) {
+  const blocks = text.replace(/\r\n/g, "\n").replace(/\r/g, "\n").trim().split(/\n\s*\n/);
+  const events = [];
+  for (const block of blocks) {
+    const lines = block.split("\n");
+    if (lines.length < 2) continue;
+    let timeLineIdx = lines[0].includes("-->") ? 0 : 1;
+    const m = lines[timeLineIdx].match(/(\d{1,2}:\d{2}:\d{2}[.,]\d{1,3})\s*-->\s*(\d{1,2}:\d{2}:\d{2}[.,]\d{1,3})/);
+    if (!m) continue;
+    const startMs = parseAssTime(m[1].replace(",", "."));
+    const endMs = parseAssTime(m[2].replace(",", "."));
+    const body = lines.slice(timeLineIdx + 1).join("\\N");
+    events.push({
+      comment: false, Layer: "0",
+      Start: formatAssTime(startMs), End: formatAssTime(endMs),
+      startMs, endMs,
+      Style: "Default", Name: "", MarginL: "0", MarginR: "0", MarginV: "0", Effect: "",
+      Text: body
+    });
+  }
+  return {
+    scriptInfo: [
+      "; Script generated by SubPocket",
+      "ScriptType: v4.00+",
+      "PlayResX: 1920",
+      "PlayResY: 1080"
+    ],
+    otherSections: [],
+    styleFormat: Object.keys(defaultStyleObj()),
+    styles: [defaultStyleObj("Default")],
+    eventFormat: ["Layer","Start","End","Style","Name","MarginL","MarginR","MarginV","Effect","Text"],
+    events
+  };
+}
+
+function serializeAss(doc) {
+  const out = [];
+  out.push("[Script Info]");
+  doc.scriptInfo.forEach(l => out.push(l));
+  out.push("");
+  for (const sec of doc.otherSections) {
+    out.push(`[${sec.name}]`);
+    sec.lines.forEach(l => out.push(l));
+    out.push("");
+  }
+  out.push("[V4+ Styles]");
+  out.push("Format: " + doc.styleFormat.join(", "));
+  for (const st of doc.styles) {
+    out.push("Style: " + doc.styleFormat.map(k => st[k] ?? "").join(","));
+  }
+  out.push("");
+  out.push("[Events]");
+  out.push("Format: " + doc.eventFormat.join(", "));
+  for (const ev of doc.events) {
+    ev.Start = formatAssTime(ev.startMs);
+    ev.End = formatAssTime(ev.endMs);
+    const prefix = ev.comment ? "Comment: " : "Dialogue: ";
+    out.push(prefix + doc.eventFormat.map(k => ev[k] ?? "").join(","));
+  }
+  return out.join("\n") + "\n";
+}
+
+function serializeSrt(doc) {
+  const out = [];
+  let idx = 1;
+  for (const ev of doc.events) {
+    if (ev.comment) continue;
+    const clean = (ev.Text || "")
+      .replace(/\{[^}]*\}/g, "")
+      .replace(/\\N/g, "\n")
+      .replace(/\\n/g, "\n")
+      .replace(/\\h/g, " ");
+    out.push(`${idx}\n${formatSrtTime(ev.startMs)} --> ${formatSrtTime(ev.endMs)}\n${clean}`);
+    idx++;
+  }
+  return out.join("\n\n") + "\n";
+}
+
+function getSerializedContent() {
+  return state.format === "srt" ? serializeSrt(state.doc) : serializeAss(state.doc);
+}
+
+/* Stats & Helpers */
+function calcCps(ev) {
+  const dur = Math.max(0.1, (ev.endMs - ev.startMs) / 1000);
+  const plain = (ev.Text || "").replace(/\{[^}]*\}/g, "").replace(/\\N/g, "").trim();
+  return plain.length / dur;
+}
+
+function formatTextPreview(raw) {
+  return (raw || "")
+    .replace(/&/g, "&amp;")
+    .replace(/</g, "&lt;")
+    .replace(/>/g, "&gt;")
+    .replace(/(\{[^}]*\})/g, '<span class="tag-pill">$1</span>')
+    .replace(/\\N/g, "<br>");
+}
+
+/* Render Lines */
+function renderLines() {
+  const events = state.doc.events;
+  const q = state.search.toLowerCase();
+  let fastCnt = 0, overlapCnt = 0, commentCnt = 0;
+
+  const overlaps = new Set();
+  for (let i = 0; i < events.length - 1; i++) {
+    if (!events[i].comment && !events[i + 1].comment && events[i].endMs > events[i + 1].startMs) {
+      overlaps.add(i);
+      overlaps.add(i + 1);
+    }
+  }
+
+  events.forEach((ev, i) => {
+    if (ev.comment) commentCnt++;
+    if (calcCps(ev) > 20) fastCnt++;
+    if (overlaps.has(i)) overlapCnt++;
+  });
+
+  document.getElementById("cntAll").textContent = events.length;
+  document.getElementById("cntFast").textContent = fastCnt;
+  document.getElementById("cntOverlap").textContent = overlapCnt;
+  document.getElementById("cntComment").textContent = commentCnt;
+
+  const container = document.getElementById("linesContainer");
+  container.innerHTML = "";
+
+  events.forEach((ev, idx) => {
+    const cps = calcCps(ev);
+    if (state.filter === "fast" && cps <= 20) return;
+    if (state.filter === "overlap" && !overlaps.has(idx)) return;
+    if (state.filter === "comment" && !ev.comment) return;
+    if (q) {
+      const hay = `${ev.Text} ${ev.Name} ${ev.Style}`.toLowerCase();
+      if (!hay.includes(q)) return;
+    }
+
+    const card = document.createElement("div");
+    card.className = "line-card" + (idx === state.selectedIdx ? " selected" : "") + (ev.comment ? " is-comment" : "");
+    const cpsClass = cps > 25 ? "cps-bad" : cps > 20 ? "cps-warn" : "cps-ok";
+    const actorStr = ev.Name ? ` • ${ev.Name}` : "";
+
+    card.innerHTML = `
+      <div class="line-meta">
+        <span>#${idx + 1} • ${ev.Style || "Default"}${actorStr}</span>
+        <span class="line-times">${formatAssTime(ev.startMs)} → ${formatAssTime(ev.endMs)}</span>
+        <span class="cps-badge ${cpsClass}">${cps.toFixed(1)} CPS</span>
+      </div>
+      <div class="line-text">${formatTextPreview(ev.Text)}</div>
+    `;
+    card.onclick = () => openEditor(idx);
+    container.appendChild(card);
+  });
+}
+
+/* Line Editor Drawer */
+function openEditor(idx) {
+  if (idx < 0 || idx >= state.doc.events.length) return;
+  state.selectedIdx = idx;
+  renderLines();
+
+  const ev = state.doc.events[idx];
+  document.getElementById("edTitle").textContent = `Satır #${idx + 1} / ${state.doc.events.length}`;
+  document.getElementById("edStart").value = formatAssTime(ev.startMs);
+  document.getElementById("edEnd").value = formatAssTime(ev.endMs);
+  document.getElementById("edActor").value = ev.Name || "";
+  document.getElementById("edComment").checked = !!ev.comment;
+  document.getElementById("edText").value = ev.Text || "";
+
+  const sel = document.getElementById("edStyle");
+  sel.innerHTML = "";
+  state.doc.styles.forEach(st => {
+    const opt = document.createElement("option");
+    opt.value = st.Name;
+    opt.textContent = st.Name;
+    if (st.Name === ev.Style) opt.selected = true;
+    sel.appendChild(opt);
+  });
+
+  updateEditorCps();
+  document.getElementById("editorDrawer").classList.add("open");
+}
+
+function updateEditorCps() {
+  const ev = state.doc.events[state.selectedIdx];
+  if (!ev) return;
+  const cps = calcCps(ev);
+  const badge = document.getElementById("edCps");
+  badge.textContent = `${cps.toFixed(1)} CPS`;
+  badge.className = "cps-badge " + (cps > 25 ? "cps-bad" : cps > 20 ? "cps-warn" : "cps-ok");
+}
+
+function saveEditorFields() {
+  const ev = state.doc.events[state.selectedIdx];
+  if (!ev) return;
+  ev.startMs = parseAssTime(document.getElementById("edStart").value);
+  ev.endMs = parseAssTime(document.getElementById("edEnd").value);
+  ev.Style = document.getElementById("edStyle").value;
+  ev.Name = document.getElementById("edActor").value;
+  ev.comment = document.getElementById("edComment").checked;
+  ev.Text = document.getElementById("edText").value;
+  markDirty(true);
+  updateEditorCps();
+  renderLines();
+}
+
+function nudgeTime(which, deltaMs) {
+  pushUndo();
+  const ev = state.doc.events[state.selectedIdx];
+  if (which === "start") {
+    ev.startMs = Math.max(0, ev.startMs + deltaMs);
+    document.getElementById("edStart").value = formatAssTime(ev.startMs);
+  } else {
+    ev.endMs = Math.max(0, ev.endMs + deltaMs);
+    document.getElementById("edEnd").value = formatAssTime(ev.endMs);
+  }
+  markDirty(true);
+  updateEditorCps();
+  renderLines();
+}
+
+function insertTag(openTag, closeTag = "") {
+  const ta = document.getElementById("edText");
+  const start = ta.selectionStart;
+  const end = ta.selectionEnd;
+  const val = ta.value;
+  const selected = val.slice(start, end);
+  ta.value = val.slice(0, start) + openTag + selected + closeTag + val.slice(end);
+  ta.focus();
+  ta.selectionStart = ta.selectionEnd = start + openTag.length + selected.length + closeTag.length;
+  saveEditorFields();
+}
+
+/* Sync & FPS */
+function applyShift(customMs = null) {
+  pushUndo();
+  const ms = customMs !== null ? customMs : parseInt(document.getElementById("shiftMs").value || "0", 10);
+  const target = document.getElementById("shiftTarget").value;
+  const scope = document.getElementById("shiftScope").value;
+
+  state.doc.events.forEach((ev, idx) => {
+    if (scope === "selected" && idx !== state.selectedIdx) return;
+    if (scope === "from" && idx < state.selectedIdx) return;
+    if (target === "both" || target === "start") ev.startMs = Math.max(0, ev.startMs + ms);
+    if (target === "both" || target === "end") ev.endMs = Math.max(0, ev.endMs + ms);
+  });
+  markDirty(true);
+  renderLines();
+  toast(`${ms >= 0 ? "+" : ""}${ms} ms kaydırıldı`);
+}
+
+function setFps(from, to) {
+  document.getElementById("fpsFrom").value = from;
+  document.getElementById("fpsTo").value = to;
+}
+
+/* ASS Color Conversions (&HAABBGGRR <-> #RRGGBB) */
+function assColorToHex(ass) {
+  const clean = (ass || "&H00FFFFFF").replace(/^&H/i, "").padStart(8, "0");
+  const bb = clean.slice(2, 4), gg = clean.slice(4, 6), rr = clean.slice(6, 8);
+  return `#${rr}${gg}${bb}`.toLowerCase();
+}
+
+function hexToAssColor(hex, oldAss = "&H00FFFFFF") {
+  const cleanOld = (oldAss || "&H00FFFFFF").replace(/^&H/i, "").padStart(8, "0");
+  const aa = cleanOld.slice(0, 2);
+  const h = hex.replace("#", "");
+  const rr = h.slice(0, 2), gg = h.slice(2, 4), bb = h.slice(4, 6);
+  return `&H${aa}${bb}${gg}${rr}`.toUpperCase();
+}
+
+/* Style Editor */
+let currentStyleIdx = 0;
+
+function renderStyles() {
+  const sel = document.getElementById("styleSelect");
+  sel.innerHTML = "";
+  state.doc.styles.forEach((st, i) => {
+    const opt = document.createElement("option");
+    opt.value = i;
+    opt.textContent = st.Name;
+    if (i === currentStyleIdx) opt.selected = true;
+    sel.appendChild(opt);
+  });
+
+  const st = state.doc.styles[currentStyleIdx] || state.doc.styles[0];
+  if (!st) return;
+
+  document.getElementById("stName").value = st.Name || "Default";
+  document.getElementById("stFont").value = st.Fontname || "Arial";
+  document.getElementById("stSize").value = st.Fontsize || "58";
+  document.getElementById("stOutline").value = st.Outline || "2";
+  document.getElementById("stShadow").value = st.Shadow || "1";
+  document.getElementById("stPrimaryCol").value = assColorToHex(st.PrimaryColour);
+  document.getElementById("stOutlineCol").value = assColorToHex(st.OutlineColour);
+  document.getElementById("stBackCol").value = assColorToHex(st.BackColour);
+  document.getElementById("stMarginL").value = st.MarginL || "30";
+  document.getElementById("stMarginR").value = st.MarginR || "30";
+  document.getElementById("stMarginV").value = st.MarginV || "35";
+
+  document.getElementById("stBoldBtn").classList.toggle("primary", st.Bold === "-1" || st.Bold === "1");
+  document.getElementById("stItalicBtn").classList.toggle("primary", st.Italic === "-1" || st.Italic === "1");
+
+  document.querySelectorAll("#alignGrid button").forEach(b => {
+    b.classList.toggle("active", b.dataset.a === String(st.Alignment || "2"));
+  });
+
+  updateStylePreview(st);
+}
+
+function updateStylePreview(st) {
+  const stage = document.getElementById("stylePreviewStage");
+  const txt = document.getElementById("stylePreviewText");
+  const a = parseInt(st.Alignment || "2", 10);
+
+  const horiz = [1,4,7].includes(a) ? "flex-start" : [2,5,8].includes(a) ? "center" : "flex-end";
+  const vert = [7,8,9].includes(a) ? "flex-start" : [4,5,6].includes(a) ? "center" : "flex-end";
+  stage.style.justifyContent = horiz;
+  stage.style.alignItems = vert;
+  txt.style.textAlign = [1,4,7].includes(a) ? "left" : [2,5,8].includes(a) ? "center" : "right";
+
+  txt.style.fontFamily = st.Fontname || "Arial";
+  txt.style.fontSize = Math.max(12, Math.min(34, (parseInt(st.Fontsize || "58", 10) * 0.38))) + "px";
+  txt.style.color = assColorToHex(st.PrimaryColour);
+  txt.style.fontWeight = (st.Bold === "-1" || st.Bold === "1") ? "700" : "400";
+  txt.style.fontStyle = (st.Italic === "-1" || st.Italic === "1") ? "italic" : "normal";
+
+  const oc = assColorToHex(st.OutlineColour);
+  txt.style.textShadow = `-1px -1px 0 ${oc}, 1px -1px 0 ${oc}, -1px 1px 0 ${oc}, 1px 1px 0 ${oc}, 0 2px 4px ${assColorToHex(st.BackColour)}`;
+}
+
+function saveCurrentStyle() {
+  const st = state.doc.styles[currentStyleIdx];
+  if (!st) return;
+  st.Name = document.getElementById("stName").value.trim() || "Default";
+  st.Fontname = document.getElementById("stFont").value.trim() || "Arial";
+  st.Fontsize = document.getElementById("stSize").value || "58";
+  st.Outline = document.getElementById("stOutline").value || "2";
+  st.Shadow = document.getElementById("stShadow").value || "1";
+  st.PrimaryColour = hexToAssColor(document.getElementById("stPrimaryCol").value, st.PrimaryColour);
+  st.OutlineColour = hexToAssColor(document.getElementById("stOutlineCol").value, st.OutlineColour);
+  st.BackColour = hexToAssColor(document.getElementById("stBackCol").value, st.BackColour);
+  st.MarginL = document.getElementById("stMarginL").value || "30";
+  st.MarginR = document.getElementById("stMarginR").value || "30";
+  st.MarginV = document.getElementById("stMarginV").value || "35";
+  markDirty(true);
+  updateStylePreview(st);
+}
+
+/* Render All */
+function renderAll() {
+  document.getElementById("fileNameLabel").textContent = state.fileName;
+  document.getElementById("formatBadge").textContent = state.format.toUpperCase();
+  renderLines();
+  renderStyles();
+}
+
+/* Wire Events */
+document.querySelectorAll("#navTabs button").forEach(btn => {
+  btn.onclick = () => {
+    document.querySelectorAll("#navTabs button").forEach(b => b.classList.remove("active"));
+    document.querySelectorAll(".tab-pane").forEach(p => p.classList.remove("active"));
+    btn.classList.add("active");
+    document.getElementById("tab-" + btn.dataset.tab).classList.add("active");
+  };
+});
+
+document.getElementById("searchInput").oninput = (e) => {
+  state.search = e.target.value;
+  renderLines();
+};
+
+document.querySelectorAll("#filterChips .chip").forEach(ch => {
+  ch.onclick = () => {
+    document.querySelectorAll("#filterChips .chip").forEach(c => c.classList.remove("active"));
+    ch.classList.add("active");
+    state.filter = ch.dataset.filter;
+    renderLines();
+  };
+});
+
+document.getElementById("btnNewLine").onclick = () => {
+  pushUndo();
+  const prev = state.doc.events[state.selectedIdx];
+  const startMs = prev ? prev.endMs + 100 : 0;
+  const endMs = startMs + 2500;
+  const newEv = {
+    comment: false, Layer: "0",
+    Start: formatAssTime(startMs), End: formatAssTime(endMs),
+    startMs, endMs,
+    Style: state.doc.styles[0]?.Name || "Default",
+    Name: "", MarginL: "0", MarginR: "0", MarginV: "0", Effect: "",
+    Text: "Yeni satır"
+  };
+  const insertPos = Math.min(state.doc.events.length, state.selectedIdx + 1);
+  state.doc.events.splice(insertPos, 0, newEv);
+  markDirty(true);
+  openEditor(insertPos);
+};
+
+["edStart", "edEnd", "edStyle", "edActor", "edComment", "edText"].forEach(id => {
+  document.getElementById(id).addEventListener("input", saveEditorFields);
+  document.getElementById(id).addEventListener("change", saveEditorFields);
+});
+
+document.getElementById("btnCloseDrawer").onclick = () => {
+  document.getElementById("editorDrawer").classList.remove("open");
+};
+
+document.getElementById("btnPrevLine").onclick = () => {
+  if (state.selectedIdx > 0) openEditor(state.selectedIdx - 1);
+};
+document.getElementById("btnNextLine").onclick = () => {
+  if (state.selectedIdx < state.doc.events.length - 1) openEditor(state.selectedIdx + 1);
+};
+
+document.getElementById("btnDupLine").onclick = () => {
+  pushUndo();
+  const copy = JSON.parse(JSON.stringify(state.doc.events[state.selectedIdx]));
+  state.doc.events.splice(state.selectedIdx + 1, 0, copy);
+  markDirty(true);
+  openEditor(state.selectedIdx + 1);
+  toast("Satır çoğaltıldı");
+};
+
+document.getElementById("btnSplitLine").onclick = () => {
+  pushUndo();
+  const ev = state.doc.events[state.selectedIdx];
+  const mid = Math.round((ev.startMs + ev.endMs) / 2);
+  const second = JSON.parse(JSON.stringify(ev));
+  second.startMs = mid;
+  ev.endMs = mid;
+  state.doc.events.splice(state.selectedIdx + 1, 0, second);
+  markDirty(true);
+  openEditor(state.selectedIdx);
+  toast("Satır ortadan bölündü");
+};
+
+document.getElementById("btnMergeLine").onclick = () => {
+  if (state.selectedIdx >= state.doc.events.length - 1) return;
+  pushUndo();
+  const a = state.doc.events[state.selectedIdx];
+  const b = state.doc.events[state.selectedIdx + 1];
+  a.endMs = Math.max(a.endMs, b.endMs);
+  a.Text = a.Text + "\\N" + b.Text;
+  state.doc.events.splice(state.selectedIdx + 1, 1);
+  markDirty(true);
+  openEditor(state.selectedIdx);
+  toast("Sonraki satırla birleştirildi");
+};
+
+document.getElementById("btnDelLine").onclick = () => {
+  if (state.doc.events.length <= 1) {
+    toast("Son satır silinemez");
+    return;
+  }
+  pushUndo();
+  state.doc.events.splice(state.selectedIdx, 1);
+  const nextIdx = Math.min(state.selectedIdx, state.doc.events.length - 1);
+  markDirty(true);
+  document.getElementById("editorDrawer").classList.remove("open");
+  state.selectedIdx = nextIdx;
+  renderLines();
+  toast("Satır silindi");
+};
+
+document.getElementById("btnUndo").onclick = undo;
+
+document.getElementById("btnShiftFwd").onclick = () => {
+  const val = Math.abs(parseInt(document.getElementById("shiftMs").value || "0", 10));
+  applyShift(val);
+};
+document.getElementById("btnShiftBack").onclick = () => {
+  const val = Math.abs(parseInt(document.getElementById("shiftMs").value || "0", 10));
+  applyShift(-val);
+};
+
+document.getElementById("btnApplyFps").onclick = () => {
+  const from = parseFloat(document.getElementById("fpsFrom").value);
+  const to = parseFloat(document.getElementById("fpsTo").value);
+  if (!from || !to) return;
+  pushUndo();
+  const ratio = from / to;
+  state.doc.events.forEach(ev => {
+    ev.startMs = Math.round(ev.startMs * ratio);
+    ev.endMs = Math.round(ev.endMs * ratio);
+  });
+  markDirty(true);
+  renderLines();
+  toast(`FPS dönüştürüldü (${from} → ${to})`);
+};
+
+document.getElementById("btnFixOverlaps").onclick = () => {
+  pushUndo();
+  let fixed = 0;
+  for (let i = 0; i < state.doc.events.length - 1; i++) {
+    const cur = state.doc.events[i];
+    const nxt = state.doc.events[i + 1];
+    if (!cur.comment && !nxt.comment && cur.endMs > nxt.startMs) {
+      cur.endMs = Math.max(cur.startMs + 100, nxt.startMs);
+      fixed++;
+    }
+  }
+  markDirty(true);
+  renderLines();
+  toast(`${fixed} çakışma düzeltildi`);
+};
+
+/* Style Events */
+document.getElementById("styleSelect").onchange = (e) => {
+  currentStyleIdx = parseInt(e.target.value, 10) || 0;
+  renderStyles();
+};
+
+["stName","stFont","stSize","stOutline","stShadow","stPrimaryCol","stOutlineCol","stBackCol","stMarginL","stMarginR","stMarginV"].forEach(id => {
+  document.getElementById(id).addEventListener("input", saveCurrentStyle);
+});
+
+document.getElementById("stBoldBtn").onclick = () => {
+  const st = state.doc.styles[currentStyleIdx];
+  st.Bold = (st.Bold === "-1" || st.Bold === "1") ? "0" : "-1";
+  renderStyles();
+  markDirty(true);
+};
+document.getElementById("stItalicBtn").onclick = () => {
+  const st = state.doc.styles[currentStyleIdx];
+  st.Italic = (st.Italic === "-1" || st.Italic === "1") ? "0" : "-1";
+  renderStyles();
+  markDirty(true);
+};
+
+document.querySelectorAll("#alignGrid button").forEach(b => {
+  b.onclick = () => {
+    state.doc.styles[currentStyleIdx].Alignment = b.dataset.a;
+    renderStyles();
+    markDirty(true);
+  };
+});
+
+document.getElementById("btnNewStyle").onclick = () => {
+  pushUndo();
+  const name = "Stil_" + (state.doc.styles.length + 1);
+  state.doc.styles.push(defaultStyleObj(name));
+  currentStyleIdx = state.doc.styles.length - 1;
+  markDirty(true);
+  renderStyles();
+};
+
+document.getElementById("btnDelStyle").onclick = () => {
+  if (state.doc.styles.length <= 1) {
+    toast("En az 1 stil kalmalı");
+    return;
+  }
+  pushUndo();
+  state.doc.styles.splice(currentStyleIdx, 1);
+  currentStyleIdx = 0;
+  markDirty(true);
+  renderStyles();
+};
+
+/* Tools Events */
+document.getElementById("btnReplaceAll").onclick = () => {
+  const find = document.getElementById("findText").value;
+  const rep = document.getElementById("replaceText").value;
+  if (!find) return;
+  pushUndo();
+  const isRegex = document.getElementById("chkRegex").checked;
+  const caseSens = document.getElementById("chkCase").checked;
+  const flags = caseSens ? "g" : "gi";
+  const pattern = isRegex ? new RegExp(find, flags) : new RegExp(find.replace(/[.*+?^${}()|[\]\\]/g, "\\$&"), flags);
+
+  let count = 0;
+  state.doc.events.forEach(ev => {
+    if (pattern.test(ev.Text)) {
+      ev.Text = ev.Text.replace(pattern, rep);
+      count++;
+    }
+  });
+  markDirty(true);
+  renderLines();
+  toast(`${count} satırda değiştirildi`);
+};
+
+document.getElementById("btnFixTr").onclick = () => {
+  pushUndo();
+  const map = [
+    ["Ã§","ç"],["Ã‡","Ç"],["ÅŸ","ş"],["Åž","Ş"],["Ä±","ı"],["Ä°","İ"],
+    ["ÄŸ","ğ"],["Äž","Ğ"],["Ã¼","ü"],["Ãœ","Ü"],["Ã¶","ö"],["Ã–","Ö"],
+    ["þ","ş"],["Þ","Ş"],["ð","ğ"],["Ð","Ğ"],["ý","ı"],["Ý","İ"]
+  ];
+  let count = 0;
+  state.doc.events.forEach(ev => {
+    let t = ev.Text;
+    for (const [bad, good] of map) t = t.split(bad).join(good);
+    if (t !== ev.Text) {
+      ev.Text = t;
+      count++;
+    }
+  });
+  markDirty(true);
+  renderLines();
+  toast(`${count} satırda TR karakter düzeltildi`);
+};
+
+document.getElementById("btnCleanSpaces").onclick = () => {
+  pushUndo();
+  state.doc.events.forEach(ev => {
+    ev.Text = (ev.Text || "").replace(/\s{2,}/g, " ").trim();
+  });
+  markDirty(true);
+  renderLines();
+  toast("Boşluklar temizlendi");
+};
+
+document.getElementById("btnToAss").onclick = () => {
+  state.format = "ass";
+  state.fileName = state.fileName.replace(/\.[^.]+$/, "") + ".ass";
+  markDirty(true);
+  renderAll();
+  toast("ASS formatına geçildi");
+};
+
+document.getElementById("btnToSrt").onclick = () => {
+  state.format = "srt";
+  state.fileName = state.fileName.replace(/\.[^.]+$/, "") + ".srt";
+  markDirty(true);
+  renderAll();
+  toast("SRT formatına geçildi");
+};
+
+document.getElementById("btnNewAss").onclick = () => {
+  pushUndo();
+  state.fileName = "yeni_altyazi.ass";
+  state.format = "ass";
+  state.canOverwrite = false;
+  state.doc = parseAss(DEFAULT_SAMPLE_ASS);
+  markDirty(false);
+  renderAll();
+  toast("Yeni ASS oluşturuldu");
+};
+
+document.getElementById("btnNewSrt").onclick = () => {
+  pushUndo();
+  state.fileName = "yeni_altyazi.srt";
+  state.format = "srt";
+  state.canOverwrite = false;
+  state.doc = parseSrt("1\n00:00:01,000 --> 00:00:03,500\nYeni SRT satırı\n");
+  markDirty(false);
+  renderAll();
+  toast("Yeni SRT oluşturuldu");
+};
+
+/* Video Preview */
+const videoEl = document.getElementById("videoPlayer");
+document.getElementById("videoPicker").onchange = (e) => {
+  const file = e.target.files?.[0];
+  if (!file) return;
+  videoEl.src = URL.createObjectURL(file);
+  document.getElementById("videoBox").style.display = "block";
+};
+
+videoEl.ontimeupdate = () => {
+  const ms = videoEl.currentTime * 1000;
+  const active = state.doc.events.filter(ev => !ev.comment && ms >= ev.startMs && ms <= ev.endMs);
+  document.getElementById("videoSubOverlay").innerHTML = active
+    .map(ev => (ev.Text || "").replace(/\{[^}]*\}/g, "").replace(/\\N/g, "<br>"))
+    .join("<br>");
+};
+
+document.getElementById("btnStampStart").onclick = () => {
+  if (!videoEl.src) { toast("Önce video seç"); return; }
+  pushUndo();
+  state.doc.events[state.selectedIdx].startMs = Math.round(videoEl.currentTime * 1000);
+  markDirty(true);
+  renderLines();
+  toast("Başlangıç zamana ayarlandı");
+};
+document.getElementById("btnStampEnd").onclick = () => {
+  if (!videoEl.src) { toast("Önce video seç"); return; }
+  pushUndo();
+  state.doc.events[state.selectedIdx].endMs = Math.round(videoEl.currentTime * 1000);
+  markDirty(true);
+  renderLines();
+  toast("Bitiş zamana ayarlandı");
+};
+
+/* Android File Bridge */
+document.getElementById("btnOpen").onclick = () => {
+  if (window.AndroidBridge?.openFile) {
+    window.AndroidBridge.openFile();
+  } else {
+    toast("Dosya seçici Android içinde çalışır");
+  }
+};
+
+document.getElementById("btnSave").onclick = () => {
+  const out = getSerializedContent();
+  if (window.AndroidBridge?.saveOverwrite && state.canOverwrite) {
+    const ok = window.AndroidBridge.saveOverwrite(out);
+    if (ok) {
+      markDirty(false);
+      toast("Dosya kaydedildi!");
+      return;
+    }
+  }
+  if (window.AndroidBridge?.saveAs) {
+    window.AndroidBridge.saveAs(state.fileName, out);
+  }
+};
+
+document.getElementById("btnSaveAs").onclick = () => {
+  const out = getSerializedContent();
+  if (window.AndroidBridge?.saveAs) {
+    window.AndroidBridge.saveAs(state.fileName, out);
+  }
+};
+
+window.onAndroidFileOpened = (jsonStr) => {
+  const payload = JSON.parse(jsonStr);
+  state.fileName = payload.name || "altyazi.ass";
+  state.canOverwrite = !!payload.canOverwrite;
+  const lower = state.fileName.toLowerCase();
+  if (lower.endsWith(".srt")) {
+    state.format = "srt";
+    state.doc = parseSrt(payload.content);
+  } else {
+    state.format = "ass";
+    state.doc = parseAss(payload.content);
+  }
+  state.selectedIdx = 0;
+  undoStack = [];
+  markDirty(false);
+  renderAll();
+  toast(`Açıldı: ${state.fileName} (${state.doc.events.length} satır)`);
+};
+
+window.onAndroidFileSaved = (jsonStr) => {
+  const payload = JSON.parse(jsonStr);
+  if (payload.ok) {
+    state.fileName = payload.name || state.fileName;
+    state.canOverwrite = true;
+    markDirty(false);
+    renderAll();
+    toast(`Kaydedildi: ${state.fileName}`);
+  } else {
+    toast("Kaydetme başarısız oldu");
+  }
+};
+
+window.onAndroidBack = () => {
+  const drawer = document.getElementById("editorDrawer");
+  if (drawer.classList.contains("open")) {
+    drawer.classList.remove("open");
+    return true;
+  }
+  return false;
+};
+
+/* Init */
+(function init() {
+  try {
+    const saved = localStorage.getItem(STORAGE_KEY);
+    if (saved) {
+      const parsed = JSON.parse(saved);
+      if (parsed.doc?.events?.length) {
+        state.fileName = parsed.fileName || "otoyedek.ass";
+        state.format = parsed.format || "ass";
+        state.doc = parsed.doc;
+        renderAll();
+        return;
+      }
+    }
+  } catch (e) {}
+  state.doc = parseAss(DEFAULT_SAMPLE_ASS);
+  renderAll();
+})();
+</script>
+</body>
+</html>
