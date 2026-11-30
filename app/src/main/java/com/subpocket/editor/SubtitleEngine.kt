@@ -242,12 +242,12 @@ object SubtitleEngine {
 
     private fun htmlTagsToAss(s: String): String {
         return s
-            .replace(Regex("""<i>""", RegexOption.IGNORE_CASE), "{\\i1}")
-            .replace(Regex("""</i>""", RegexOption.IGNORE_CASE), "{\\i0}")
-            .replace(Regex("""<b>""", RegexOption.IGNORE_CASE), "{\\b1}")
-            .replace(Regex("""</b>""", RegexOption.IGNORE_CASE), "{\\b0}")
-            .replace(Regex("""<u>""", RegexOption.IGNORE_CASE), "{\\u1}")
-            .replace(Regex("""</u>""", RegexOption.IGNORE_CASE), "{\\u0}")
+            .replace("<i>", "{\\i1}", ignoreCase = true)
+            .replace("</i>", "{\\i0}", ignoreCase = true)
+            .replace("<b>", "{\\b1}", ignoreCase = true)
+            .replace("</b>", "{\\b0}", ignoreCase = true)
+            .replace("<u>", "{\\u1}", ignoreCase = true)
+            .replace("</u>", "{\\u0}", ignoreCase = true)
     }
 
     fun parseSrtOrVtt(text: String): AssDocument {
