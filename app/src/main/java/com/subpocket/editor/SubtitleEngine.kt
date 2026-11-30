@@ -66,7 +66,9 @@ data class AssDocument(
 
 object SubtitleEngine {
 
-    private val TAG_REGEX = Regex("""\{[^}]*}""")
+    private val TAG_REGEX = Regex("""\{[^}]*\}""")
+    private val SECTION_REGEX = Regex("""^\[(.+)\]$""")
+    private val MULTI_SPACE_REGEX = Regex("""[ \t]{2,}""")
     private val ASS_TIME_REGEX = Regex("""^(\d+):(\d{1,2}):(\d{1,2})[.,](\d{1,3})$""")
     private val SRT_TIME_REGEX = Regex("""(\d{1,2}:)?(\d{1,2}:\d{2}[.,]\d{1,3})\s*-->\s*(\d{1,2}:)?(\d{1,2}:\d{2}[.,]\d{1,3})""")
 
@@ -154,7 +156,7 @@ object SubtitleEngine {
 
         for (raw in lines) {
             val trimmed = raw.trim()
-            val secMatch = Regex("""^\[(.+)]$""").find(trimmed)
+            val secMatch = SECTION_REGEX.find(trimmed)
             if (secMatch != null) {
                 section = secMatch.groupValues[1]
                 currentOther = if (section !in listOf("Script Info", "V4+ Styles", "Events")) {
@@ -463,9 +465,8 @@ object SubtitleEngine {
 
     fun cleanSpaces(doc: AssDocument): Int {
         var count = 0
-        val multiSpace = Regex("""[ \t]{2,}""")
         for (ev in doc.events) {
-            val cleaned = ev.text.replace(multiSpace, " ").trim()
+            val cleaned = ev.text.replace(MULTI_SPACE_REGEX, " ").trim()
             if (cleaned != ev.text) {
                 ev.text = cleaned
                 count++
@@ -488,10 +489,16 @@ object SubtitleEngine {
         } catch (_: Exception) {
             return -1
         }
+        val safeReplace = if (isRegex) replace else Regex.escapeReplacement(replace)
         var count = 0
         for (ev in doc.events) {
             if (regex.containsMatchIn(ev.text)) {
-                ev.text = regex.replace(ev.text, replace)
+                val updated = try {
+                    regex.replace(ev.text, safeReplace)
+                } catch (_: Exception) {
+                    return -1
+                }
+                ev.text = updated
                 count++
             }
         }
