@@ -214,4 +214,51 @@ class SubtitleEngineTest {
         assertEquals(1, newStyleIdx)
         assertEquals("Default_Kopya", doc.styles[1].fields["Name"])
     }
+
+    @Test
+    fun batchReplacePlainText_preservesPosAndInlineTags() {
+        val doc = AssDocument(
+            scriptInfo = mutableListOf("PlayResX: 1280", "PlayResY: 720"),
+            events = mutableListOf(
+                SubtitleEvent(startMs = 0L, endMs = 100L, text = "{\\pos(100,200)}Chapter 1"),
+                SubtitleEvent(startMs = 100L, endMs = 200L, text = "{\\pos(105,205)\\fad(50,0)}Chapter 1"),
+                SubtitleEvent(startMs = 200L, endMs = 400L, text = "{\\i1}Chapter 1{\\i0}"),
+                SubtitleEvent(startMs = 500L, endMs = 900L, text = "Farklı satır")
+            )
+        )
+        val (rx, ry) = SubtitleEngine.extractPlayRes(doc)
+        assertEquals(1280, rx)
+        assertEquals(720, ry)
+
+        val changed = SubtitleEngine.batchReplacePlainText(doc, setOf(0, 1, 2), "Bölüm 1")
+        assertEquals(3, changed)
+        assertEquals("{\\pos(100,200)}Bölüm 1", doc.events[0].text)
+        assertEquals("{\\pos(105,205)\\fad(50,0)}Bölüm 1", doc.events[1].text)
+        assertEquals("{\\i1}Bölüm 1{\\i0}", doc.events[2].text)
+        assertEquals("Farklı satır", doc.events[3].text)
+        assertTrue(SubtitleEngine.hasEffectTags(doc.events[0].text))
+    }
+
+    @Test
+    fun mergeConsecutiveDuplicates_andGroupsJson_workCorrectly() {
+        val doc = AssDocument(
+            events = mutableListOf(
+                SubtitleEvent(startMs = 0L, endMs = 500L, style = "Sign", text = "Kafe"),
+                SubtitleEvent(startMs = 500L, endMs = 1000L, style = "Sign", text = "Kafe"),
+                SubtitleEvent(startMs = 1050L, endMs = 1500L, style = "Sign", text = "Kafe"),
+                SubtitleEvent(startMs = 2000L, endMs = 3000L, style = "Default", text = "{\\pos(10,20)}Aynı"),
+                SubtitleEvent(startMs = 3000L, endMs = 4000L, style = "Default", text = "{\\pos(30,40)}Aynı")
+            )
+        )
+        val groupsJson = SubtitleEngine.getGroupsJson(doc, "plainText")
+        assertTrue(groupsJson.contains("\"plainText\":\"Kafe\""))
+        assertTrue(groupsJson.contains("\"count\":3"))
+        assertTrue(groupsJson.contains("\"plainText\":\"Aynı\""))
+
+        val merged = SubtitleEngine.mergeConsecutiveDuplicates(doc)
+        assertEquals(2, merged)
+        assertEquals(3, doc.events.size)
+        assertEquals(0L, doc.events[0].startMs)
+        assertEquals(1500L, doc.events[0].endMs)
+    }
 }

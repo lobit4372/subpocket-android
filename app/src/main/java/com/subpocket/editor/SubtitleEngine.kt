@@ -67,6 +67,9 @@ data class AssDocument(
 object SubtitleEngine {
 
     private val TAG_REGEX = Regex("""\{[^}]*\}""")
+    private val LEADING_TAGS_REGEX = Regex("""^((?:\{[^}]*\})+)""")
+    private val TRAILING_TAGS_REGEX = Regex("""((?:\{[^}]*\})+)$""")
+    private val FX_TAG_REGEX = Regex("""\\(?:pos\(|move\(|org\(|t\(|clip\(|iclip\(|fad\(|fade\(|fr[xyz]?[-\d])""", RegexOption.IGNORE_CASE)
     private val SECTION_REGEX = Regex("""^\[(.+)\]$""")
     private val MULTI_SPACE_REGEX = Regex("""[ \t]{2,}""")
     private val ASS_TIME_REGEX = Regex("""^(\d+):(\d{1,2}):(\d{1,2})[.,](\d{1,3})$""")
@@ -554,6 +557,115 @@ object SubtitleEngine {
         return count
     }
 
+    fun plainTextKey(text: String): String {
+        return text
+            .replace(TAG_REGEX, "")
+            .replace(MULTI_SPACE_REGEX, " ")
+            .trim()
+    }
+
+    fun hasEffectTags(text: String): Boolean = FX_TAG_REGEX.containsMatchIn(text)
+
+    fun extractPlayRes(doc: AssDocument): Pair<Int, Int> {
+        var resX = 1920
+        var resY = 1080
+        for (line in doc.scriptInfo) {
+            val trimmed = line.trim()
+            if (trimmed.startsWith("PlayResX:", ignoreCase = true)) {
+                trimmed.substringAfter(':').trim().toIntOrNull()?.let { if (it > 0) resX = it }
+            } else if (trimmed.startsWith("PlayResY:", ignoreCase = true)) {
+                trimmed.substringAfter(':').trim().toIntOrNull()?.let { if (it > 0) resY = it }
+            }
+        }
+        return resX to resY
+    }
+
+    /**
+     * Replaces visible text across [indices] while preserving each line's leading/trailing ASS override tags
+     * (e.g. {\pos(x,y)}, {\move(...)}, {\fad(...)}, {\i1}...{\i0}).
+     */
+    fun batchReplacePlainText(doc: AssDocument, indices: Set<Int>, newPlainText: String): Int {
+        var count = 0
+        for (idx in indices) {
+            if (idx !in doc.events.indices) continue
+            val ev = doc.events[idx]
+            val lead = LEADING_TAGS_REGEX.find(ev.text)?.value ?: ""
+            val afterLead = ev.text.substring(lead.length)
+            val trailMatch = TRAILING_TAGS_REGEX.find(afterLead)
+            val trail = if (trailMatch != null && trailMatch.range.first > 0) trailMatch.value else ""
+            val updated = "$lead$newPlainText$trail"
+            if (updated != ev.text) {
+                ev.text = updated
+                count++
+            }
+        }
+        return count
+    }
+
+    /**
+     * Merges consecutive identical non-comment lines (same exact text, style, actor, and small gap <= 200ms).
+     */
+    fun mergeConsecutiveDuplicates(doc: AssDocument, maxGapMs: Long = 200L): Int {
+        if (doc.events.size < 2) return 0
+        var removed = 0
+        var i = 0
+        while (i < doc.events.size - 1) {
+            val cur = doc.events[i]
+            val nxt = doc.events[i + 1]
+            val same = !cur.comment && !nxt.comment &&
+                cur.text == nxt.text &&
+                cur.style == nxt.style &&
+                cur.name == nxt.name &&
+                nxt.startMs - cur.endMs <= maxGapMs &&
+                nxt.startMs >= cur.startMs
+            if (same) {
+                cur.endMs = max(cur.endMs, nxt.endMs)
+                doc.events.removeAt(i + 1)
+                removed++
+            } else {
+                i++
+            }
+        }
+        return removed
+    }
+
+    fun getGroupsJson(doc: AssDocument, mode: String = "plainText"): String {
+        val grouped = linkedMapOf<String, MutableList<Int>>()
+        doc.events.forEachIndexed { idx, ev ->
+            val key = when (mode) {
+                "style" -> ev.style.ifBlank { "Default" }
+                "fx" -> {
+                    if (!hasEffectTags(ev.text)) return@forEachIndexed
+                    plainTextKey(ev.text).ifBlank { "(Etiket)" }
+                }
+                else -> plainTextKey(ev.text).ifBlank { return@forEachIndexed }
+            }
+            grouped.getOrPut(key) { mutableListOf() }.add(idx)
+        }
+
+        val entries = grouped.entries
+            .filter { mode != "plainText" || it.value.size >= 2 }
+            .sortedByDescending { it.value.size }
+
+        val arr = JSONArray()
+        for ((key, indices) in entries) {
+            val firstEv = doc.events[indices.first()]
+            val styles = indices.map { doc.events[it].style }.distinct()
+            val hasFx = indices.any { hasEffectTags(doc.events[it].text) }
+            val idxArr = JSONArray().apply { indices.forEach { put(it) } }
+            arr.put(JSONObject().apply {
+                put("key", key)
+                put("sampleText", firstEv.text)
+                put("plainText", plainTextKey(firstEv.text))
+                put("count", indices.size)
+                put("hasFx", hasFx)
+                put("styles", JSONArray(styles))
+                put("indices", idxArr)
+            })
+        }
+        return arr.toString()
+    }
+
     fun cloneStyle(doc: AssDocument, index: Int): Int {
         if (index !in doc.styles.indices) return -1
         val copy = doc.styles[index].copyStyle()
@@ -582,9 +694,21 @@ object SubtitleEngine {
     ): String {
         val overlaps = findOverlaps(doc)
         val shorts = findShortLines(doc)
+        val (playResX, playResY) = extractPlayRes(doc)
+
+        val plainCounts = HashMap<String, Int>()
+        val plainKeys = ArrayList<String>(doc.events.size)
+        for (ev in doc.events) {
+            val pk = plainTextKey(ev.text)
+            plainKeys.add(pk)
+            if (pk.isNotEmpty()) {
+                plainCounts[pk] = (plainCounts[pk] ?: 0) + 1
+            }
+        }
 
         val eventsArr = JSONArray()
         doc.events.forEachIndexed { idx, ev ->
+            val pk = plainKeys[idx]
             eventsArr.put(JSONObject().apply {
                 put("idx", idx)
                 put("comment", ev.comment)
@@ -600,6 +724,9 @@ object SubtitleEngine {
                 put("marginV", ev.marginV)
                 put("effect", ev.effect)
                 put("text", ev.text)
+                put("plainText", pk)
+                put("sameCount", if (pk.isEmpty()) 1 else (plainCounts[pk] ?: 1))
+                put("hasFx", hasEffectTags(ev.text))
                 put("cps", calcCps(ev))
                 put("isOverlap", idx in overlaps)
                 put("isShort", idx in shorts)
@@ -621,6 +748,8 @@ object SubtitleEngine {
             put("canOverwrite", canOverwrite)
             put("canUndo", canUndo)
             put("canRedo", canRedo)
+            put("playResX", playResX)
+            put("playResY", playResY)
             put("events", eventsArr)
             put("styles", stylesArr)
         }.toString()

@@ -350,6 +350,29 @@ class MainActivity : AppCompatActivity() {
         }
 
         @JavascriptInterface
+        fun getGroupsJson(mode: String): String {
+            return SubtitleEngine.getGroupsJson(doc, mode)
+        }
+
+        @JavascriptInterface
+        fun batchReplaceText(indicesJson: String, newPlainText: String): String {
+            val indices = parseIndices(indicesJson)
+            if (indices.isEmpty()) return JSONObject().put("count", 0).put("state", JSONObject(currentJson())).toString()
+            pushUndo()
+            val count = SubtitleEngine.batchReplacePlainText(doc, indices, newPlainText)
+            if (count > 0) markDirty()
+            return JSONObject().put("count", count).put("state", JSONObject(currentJson())).toString()
+        }
+
+        @JavascriptInterface
+        fun mergeConsecutiveDuplicates(): String {
+            pushUndo()
+            val count = SubtitleEngine.mergeConsecutiveDuplicates(doc)
+            if (count > 0) markDirty()
+            return JSONObject().put("count", count).put("state", JSONObject(currentJson())).toString()
+        }
+
+        @JavascriptInterface
         fun shiftTimes(deltaMs: Long, target: String, scope: String, selectedIdx: Int, indicesJson: String): String {
             pushUndo()
             val selectedSet = if (scope == "multi") parseIndices(indicesJson) else null

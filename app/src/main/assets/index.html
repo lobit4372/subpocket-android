@@ -106,7 +106,7 @@
 
   .nav-tabs {
     display: grid;
-    grid-template-columns: repeat(4, 1fr);
+    grid-template-columns: repeat(5, 1fr);
     background: var(--panel);
     border-bottom: 1px solid var(--border);
     flex-shrink: 0;
@@ -323,6 +323,44 @@
     pointer-events: none;
   }
 
+  /* Preview tab video */
+  .preview-video-wrap { position: relative; background: #000; border-radius: 12px; overflow: hidden; width: 100%; aspect-ratio: 16/9; }
+  .preview-video-wrap video { width: 100%; height: 100%; object-fit: contain; display: block; }
+  .pv-sub-layer {
+    position: absolute;
+    inset: 0;
+    pointer-events: none;
+    display: flex;
+    padding: 4%;
+  }
+  .pv-sub-line {
+    max-width: 92%;
+    word-break: break-word;
+    line-height: 1.25;
+    text-align: center;
+    white-space: pre-wrap;
+    padding: 2px 6px;
+  }
+  .pv-controls { display: flex; gap: 6px; margin-top: 8px; flex-wrap: wrap; align-items: center; }
+  .pv-controls .btn { flex: 0 0 auto; }
+  .pv-time-display { font-family: ui-monospace, monospace; font-size: 13px; color: #93c5fd; font-weight: 700; }
+
+  /* Duplicates */
+  .dup-group {
+    background: var(--card);
+    border: 1px solid var(--border);
+    border-radius: 10px;
+    padding: 10px;
+    margin-bottom: 8px;
+  }
+  .dup-group-head { display: flex; justify-content: space-between; align-items: flex-start; gap: 8px; }
+  .dup-group-info { flex: 1; min-width: 0; }
+  .dup-group-text { font-size: 13px; line-height: 1.3; word-break: break-word; margin-bottom: 4px; }
+  .dup-group-meta { font-size: 11px; color: var(--muted); display: flex; gap: 8px; flex-wrap: wrap; }
+  .dup-count { background: rgba(251, 191, 36, 0.2); color: #fde047; font-weight: 800; padding: 2px 7px; border-radius: 6px; font-size: 11px; }
+  .dup-fx { background: rgba(168, 85, 247, 0.2); color: #c084fc; font-weight: 800; padding: 2px 7px; border-radius: 6px; font-size: 10px; }
+  .dup-actions { display: flex; gap: 4px; flex-shrink: 0; }
+
   pre.raw-box {
     background: #090b10;
     border: 1px solid var(--border);
@@ -376,6 +414,7 @@
     <button data-tab="sync">Zaman / FPS</button>
     <button data-tab="styles">Stiller</button>
     <button data-tab="tools">Araçlar</button>
+    <button data-tab="preview">Önizle</button>
   </div>
 
   <div class="main" id="mainScroll">
@@ -384,10 +423,12 @@
       <div class="search-row">
         <input class="input" id="searchInput" type="search" placeholder="Metin, aktör veya stil ara...">
         <button class="btn" id="btnToggleMulti">Seç</button>
+        <button class="btn warn" id="btnOpenGroups" title="Aynı/Hareketli Satırları Grupla">Gruplar</button>
         <button class="btn primary" id="btnNewLine">+ Satır</button>
       </div>
       <div class="chips" id="filterChips">
         <button class="chip active" data-filter="all">Tümü (<span id="cntAll">0</span>)</button>
+        <button class="chip" data-filter="fx">Tekrar / Efekt (<span id="cntFx">0</span>)</button>
         <button class="chip" data-filter="fast">Hızlı &gt;20 CPS (<span id="cntFast">0</span>)</button>
         <button class="chip" data-filter="short">Kısa &lt;0.5s (<span id="cntShort">0</span>)</button>
         <button class="chip" data-filter="overlap">Çakışan (<span id="cntOverlap">0</span>)</button>
@@ -398,6 +439,7 @@
         <span style="font-size:12px;font-weight:700" id="multiCount">0 seçili</span>
         <div style="display:flex;gap:5px;flex-wrap:wrap">
           <button class="btn sm" id="btnMultiAll">Tümü</button>
+          <button class="btn sm primary" id="btnMultiReplace">Metin Değiştir</button>
           <button class="btn sm" id="btnMultiStyle">Stil Ata</button>
           <button class="btn sm" id="btnMultiComment">Yorum</button>
           <button class="btn sm danger" id="btnMultiDelete">Sil</button>
@@ -560,6 +602,21 @@
     <!-- TAB 4: TOOLS & VIDEO -->
     <div class="tab-pane" id="tab-tools">
       <div class="box">
+        <h3>Tekrarlanan / Benzer Satırlar</h3>
+        <p style="font-size:12px;color:var(--muted);margin:0 0 8px">Aynı görünen metne sahip satırları gruplar. Her grubu tek seferde düzenleyebilirsin.</p>
+        <div class="grid-2" style="margin-bottom:8px">
+          <button class="btn primary" id="btnFindDuplicates">Tekrarları Bul</button>
+          <button class="btn warn" id="btnMergeDups">Ardışık Tekrarları Birleştir</button>
+        </div>
+        <div class="chips" style="margin-bottom:8px">
+          <button class="chip active" data-dupmode="plainText" id="dupModeText">Metin</button>
+          <button class="chip" data-dupmode="style" id="dupModeStyle">Stil</button>
+          <button class="chip" data-dupmode="fx" id="dupModeFx">Efekt Etiketli</button>
+        </div>
+        <div id="dupGroupsList"></div>
+      </div>
+
+      <div class="box">
         <h3>Bul ve Değiştir</h3>
         <input class="input" id="findText" placeholder="Aranacak metin..." style="margin-bottom:6px">
         <input class="input" id="replaceText" placeholder="Yeni metin..." style="margin-bottom:8px">
@@ -592,19 +649,6 @@
       </div>
 
       <div class="box">
-        <h3>Video Önizleme &amp; Zaman Yakalama</h3>
-        <input type="file" id="videoPicker" accept="video/*" class="input">
-        <div class="video-box" id="videoBox" style="display:none">
-          <video id="videoPlayer" controls playsinline></video>
-          <div class="video-sub-overlay" id="videoSubOverlay"></div>
-        </div>
-        <div class="grid-2" style="margin-top:8px">
-          <button class="btn sm" id="btnStampStart">Videodan Başlangıç Al</button>
-          <button class="btn sm" id="btnStampEnd">Videodan Bitiş Al</button>
-        </div>
-      </div>
-
-      <div class="box">
         <h3>Ham Dosya Önizleme &amp; Yeni Dosya</h3>
         <div class="grid-2" style="margin-bottom:8px">
           <button class="btn" id="btnNewAss">Yeni Boş .ASS</button>
@@ -614,6 +658,71 @@
         <pre class="raw-box" id="rawBox" style="display:none"></pre>
       </div>
     </div>
+
+    <!-- TAB 5: VIDEO PREVIEW -->
+    <div class="tab-pane" id="tab-preview">
+      <div class="box">
+        <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:8px;gap:6px">
+          <h3 style="margin:0">Video &amp; Altyazı Stüdyosu</h3>
+          <select class="input" id="pvSpeed" style="width:auto;padding:4px 8px;font-size:12px">
+            <option value="0.5">0.5x</option>
+            <option value="0.75">0.75x</option>
+            <option value="1" selected>1.0x</option>
+            <option value="1.5">1.5x</option>
+          </select>
+        </div>
+        <input type="file" id="pvVideoPicker" accept="video/*" class="input" style="margin-bottom:8px">
+
+        <div class="preview-video-wrap" id="pvVideoWrap" style="background:radial-gradient(circle at center,#182235,#06080d);border:1px solid var(--border)">
+          <video id="pvVideo" playsinline style="display:none"></video>
+          <div id="pvEmptyStageHint" style="position:absolute;inset:0;display:flex;flex-direction:column;align-items:center;justify-content:center;color:var(--muted);font-size:11px;pointer-events:none;opacity:0.75">
+            <div>16:9 Altyazı Test Sahnesi (<span id="pvResBadge">1920×1080</span>)</div>
+            <div>Video seçerek veya alttaki zaman çubuğunu kaydırarak test edebilirsin</div>
+          </div>
+          <div id="pvSubLayer" style="position:absolute;inset:0;pointer-events:none;overflow:hidden"></div>
+        </div>
+
+        <input type="range" id="pvTimelineSlider" min="0" max="60000" value="0" step="20" class="input" style="margin-top:8px;padding:4px">
+
+        <div class="pv-controls">
+          <button class="btn sm" id="pvPrevLineBtn" title="Önceki Satır">⏮</button>
+          <button class="btn sm primary" id="pvPlayPause">▶</button>
+          <button class="btn sm warn" id="pvLoopLineBtn" title="Sadece Seçili Satırı Oynat">🔁 Satır</button>
+          <button class="btn sm" id="pvNextLineBtn" title="Sonraki Satır">⏭</button>
+          <button class="btn sm" onclick="pvSeek(-0.042)">-1k</button>
+          <button class="btn sm" onclick="pvSeek(0.042)">+1k</button>
+          <span class="pv-time-display" id="pvTimeDisplay" style="margin-left:auto">0:00:00.000</span>
+        </div>
+
+        <div class="grid-2" style="margin-top:8px">
+          <button class="btn sm" id="pvJumpSelected">Seçili Satıra Git (#<span id="pvSelNum">1</span>)</button>
+          <button class="btn sm" onclick="openEditor(selectedIdx)">Seçili Satırı Düzenle</button>
+        </div>
+        <div class="grid-2" style="margin-top:6px">
+          <button class="btn sm primary" id="pvStampStart">◉ Başlangıç Yakala</button>
+          <button class="btn sm primary" id="pvStampEnd">◉ Bitiş Yakala</button>
+        </div>
+      </div>
+
+      <div class="box" id="pvActiveLines">
+        <h3>Ekrandaki Altyazılar <span style="font-weight:400;font-size:12px;color:var(--muted)" id="pvActiveCount"></span></h3>
+        <div id="pvActiveLinesContainer" style="max-height:200px;overflow-y:auto"></div>
+      </div>
+
+      <div class="box">
+        <h3>Önizleme Ayarları</h3>
+        <div class="grid-2">
+          <div>
+            <label class="field-label">Boyut Ölçeği (% <span id="pvScaleVal">100</span>)</label>
+            <input class="input" id="pvFontScale" type="range" min="50" max="160" value="100" step="5">
+          </div>
+          <div>
+            <label class="field-label">Kutu Arka Plan Opaklığı</label>
+            <input class="input" id="pvBgOpacity" type="range" min="0" max="80" value="0" step="5">
+          </div>
+        </div>
+      </div>
+    </div>
   </div>
 
   <!-- LINE EDITOR DRAWER -->
@@ -621,10 +730,19 @@
     <div class="editor-sheet">
       <div class="sheet-header">
         <strong id="edTitle">Satır #1</strong>
-        <div style="display:flex;gap:6px;align-items:center">
+        <div style="display:flex;gap:5px;align-items:center">
+          <button class="btn sm primary" id="btnEdJumpVideo" title="Videoda / Sahnede İzle">▶ İzle</button>
           <span class="cps-badge cps-ok" id="edDur">0.0s</span>
           <span class="cps-badge cps-ok" id="edCps">0 CPS</span>
-          <button class="btn sm" id="btnCloseDrawer">Kapat ✕</button>
+          <button class="btn sm" id="btnCloseDrawer">✕</button>
+        </div>
+      </div>
+
+      <div id="edSameBanner" style="display:none;background:rgba(251,191,36,0.12);border:1px solid rgba(251,191,36,0.4);border-radius:8px;padding:7px 9px;margin-bottom:8px;align-items:center;justify-content:space-between;gap:6px;flex-wrap:wrap">
+        <span id="edSameText" style="font-size:11.5px;color:#fde047;font-weight:700"></span>
+        <div style="display:flex;gap:5px">
+          <button class="btn sm" id="btnEdSelectSame">Hepsini Seç</button>
+          <button class="btn sm warn" id="btnEdReplaceSame">Hepsinin Metnini Değiştir</button>
         </div>
       </div>
 
@@ -744,16 +862,19 @@ function formatTextPreview(raw) {
 /* Render Lines with progressive chunking (handles 5000+ lines smoothly) */
 function computeFilteredEvents() {
   const events = appState.events || [];
-  let fastCnt = 0, shortCnt = 0, overlapCnt = 0, commentCnt = 0;
+  let fxCnt = 0, fastCnt = 0, shortCnt = 0, overlapCnt = 0, commentCnt = 0;
   const q = searchQuery.toLowerCase();
 
   filteredEvents = [];
   for (const ev of events) {
+    const isFxOrDup = ev.hasFx || (ev.sameCount > 1);
+    if (isFxOrDup) fxCnt++;
     if (ev.comment) commentCnt++;
     if (ev.cps > 20) fastCnt++;
     if (ev.isShort) shortCnt++;
     if (ev.isOverlap) overlapCnt++;
 
+    if (currentFilter === "fx" && !isFxOrDup) continue;
     if (currentFilter === "fast" && ev.cps <= 20) continue;
     if (currentFilter === "short" && !ev.isShort) continue;
     if (currentFilter === "overlap" && !ev.isOverlap) continue;
@@ -766,6 +887,7 @@ function computeFilteredEvents() {
   }
 
   document.getElementById("cntAll").textContent = events.length;
+  document.getElementById("cntFx").textContent = fxCnt;
   document.getElementById("cntFast").textContent = fastCnt;
   document.getElementById("cntShort").textContent = shortCnt;
   document.getElementById("cntOverlap").textContent = overlapCnt;
@@ -794,18 +916,31 @@ function createLineCard(ev) {
   const cpsClass = ev.cps > 25 ? "cps-bad" : ev.cps > 20 ? "cps-warn" : "cps-ok";
   const actorStr = ev.name ? ` • ${ev.name}` : "";
   const warnTag = ev.isOverlap ? " • Çakışma" : ev.isShort ? " • Kısa" : "";
+  const dupBadge = ev.sameCount > 1 ? `<span class="dup-count">${ev.sameCount}×</span>` : "";
+  const fxBadge = ev.hasFx ? `<span class="dup-fx">FX</span>` : "";
 
   body.innerHTML = `
     <div class="line-meta">
-      <span>#${idx + 1} • ${ev.style || "Default"}${actorStr}${warnTag}</span>
+      <span>#${idx + 1} • ${ev.style || "Default"}${actorStr}${warnTag} ${dupBadge}${fxBadge}</span>
       <span class="line-times">${ev.startStr} → ${ev.endStr}</span>
       <span class="cps-badge ${cpsClass}">${ev.cps.toFixed(1)} CPS</span>
     </div>
     <div class="line-text">${formatTextPreview(ev.text)}</div>
   `;
 
+  const jumpBtn = document.createElement("button");
+  jumpBtn.className = "btn sm";
+  jumpBtn.textContent = "▶";
+  jumpBtn.title = "Videoda / Sahnede Göster";
+  jumpBtn.style.cssText = "padding:4px 7px;font-size:10px;align-self:center;flex-shrink:0";
+  jumpBtn.onclick = (e) => {
+    e.stopPropagation();
+    jumpToPreviewAtEvent(idx);
+  };
+
   card.appendChild(cb);
   card.appendChild(body);
+  card.appendChild(jumpBtn);
   card.onclick = () => {
     if (multiMode) {
       if (multiSelected.has(idx)) multiSelected.delete(idx);
@@ -868,7 +1003,23 @@ function openEditor(idx) {
   });
 
   updateDrawerBadges(ev);
+  updateEditorSameBanner(ev);
   document.getElementById("editorDrawer").classList.add("open");
+}
+
+function getSamePlainTextIndices(ev) {
+  if (!ev || !ev.plainText) return [ev.idx];
+  return appState.events.filter(e => e.plainText === ev.plainText).map(e => e.idx);
+}
+
+function updateEditorSameBanner(ev) {
+  const banner = document.getElementById("edSameBanner");
+  if (ev && ev.sameCount > 1) {
+    banner.style.display = "flex";
+    document.getElementById("edSameText").textContent = `🔁 Bu metinden ${ev.sameCount} satır var`;
+  } else {
+    banner.style.display = "none";
+  }
 }
 
 function updateDrawerBadges(ev) {
@@ -1025,18 +1176,40 @@ function renderAll() {
   if (selectedIdx >= appState.events.length) selectedIdx = Math.max(0, appState.events.length - 1);
   if (currentStyleIdx >= appState.styles.length) currentStyleIdx = 0;
 
+  const rx = appState.playResX || 1920;
+  const ry = appState.playResY || 1080;
+  const resBadge = document.getElementById("pvResBadge");
+  if (resBadge) resBadge.textContent = `${rx}×${ry}`;
+  const selNum = document.getElementById("pvSelNum");
+  if (selNum) selNum.textContent = String(selectedIdx + 1);
+
+  const slider = document.getElementById("pvTimelineSlider");
+  if (slider && !pvHasVideo()) {
+    let maxMs = 10000;
+    for (const ev of appState.events) if (ev.endMs > maxMs) maxMs = ev.endMs;
+    slider.max = String(maxMs + 2000);
+  }
+
   renderLines();
   renderStyles();
+  if (typeof pvUpdateOverlay === "function") pvUpdateOverlay();
+}
+
+function switchTab(tabName) {
+  document.querySelectorAll("#navTabs button").forEach(b => {
+    b.classList.toggle("active", b.dataset.tab === tabName);
+  });
+  document.querySelectorAll(".tab-pane").forEach(p => {
+    p.classList.toggle("active", p.id === "tab-" + tabName);
+  });
+  if (tabName === "preview" && typeof pvUpdateOverlay === "function") {
+    pvUpdateOverlay();
+  }
 }
 
 /* Events */
 document.querySelectorAll("#navTabs button").forEach(btn => {
-  btn.onclick = () => {
-    document.querySelectorAll("#navTabs button").forEach(b => b.classList.remove("active"));
-    document.querySelectorAll(".tab-pane").forEach(p => p.classList.remove("active"));
-    btn.classList.add("active");
-    document.getElementById("tab-" + btn.dataset.tab).classList.add("active");
-  };
+  btn.onclick = () => switchTab(btn.dataset.tab);
 });
 
 document.getElementById("searchInput").oninput = (e) => {
@@ -1065,10 +1238,60 @@ document.getElementById("btnToggleMulti").onclick = () => {
   renderLines(false);
 };
 
+document.getElementById("btnOpenGroups").onclick = () => {
+  switchTab("tools");
+  document.getElementById("btnFindDuplicates").click();
+};
+
 document.getElementById("btnMultiAll").onclick = () => {
   if (multiSelected.size === filteredEvents.length) multiSelected.clear();
   else filteredEvents.forEach(ev => multiSelected.add(ev.idx));
   renderLines(false);
+};
+
+document.getElementById("btnMultiReplace").onclick = () => {
+  if (!multiSelected.size) return;
+  const firstEv = appState.events[[...multiSelected][0]];
+  const sample = firstEv ? firstEv.plainText : "";
+  const newText = prompt(`Seçili ${multiSelected.size} satırın metni ne olsun?\n(Efekt ve konum etiketleri korunur)`, sample);
+  if (newText === null) return;
+  const res = JSON.parse(bridgeCall("batchReplaceText", JSON.stringify([...multiSelected]), newText));
+  applyNativeJson(res.state);
+  showToast(`${res.count} satır güncellendi`);
+};
+
+document.getElementById("btnEdJumpVideo").onclick = () => {
+  document.getElementById("editorDrawer").classList.remove("open");
+  jumpToPreviewAtEvent(selectedIdx);
+};
+
+document.getElementById("btnEdSelectSame").onclick = () => {
+  const ev = appState.events[selectedIdx];
+  if (!ev) return;
+  const indices = getSamePlainTextIndices(ev);
+  multiMode = true;
+  multiSelected = new Set(indices);
+  document.getElementById("btnToggleMulti").classList.add("primary");
+  document.getElementById("editorDrawer").classList.remove("open");
+  renderLines(false);
+  showToast(`${indices.length} benzer satır seçildi`);
+};
+
+document.getElementById("btnEdReplaceSame").onclick = () => {
+  const ev = appState.events[selectedIdx];
+  if (!ev) return;
+  const indices = getSamePlainTextIndices(ev);
+  const newText = prompt(`"${ev.plainText}" geçen tüm (${indices.length}) satırların metnini değiştir:\n(Her satırın \\pos, \\move, \\fad etiketi korunur)`, ev.plainText);
+  if (newText === null) return;
+  const res = JSON.parse(bridgeCall("batchReplaceText", JSON.stringify(indices), newText));
+  applyNativeJson(res.state);
+  const updated = appState.events[selectedIdx];
+  if (updated) {
+    document.getElementById("edText").value = updated.text || "";
+    updateDrawerBadges(updated);
+    updateEditorSameBanner(updated);
+  }
+  showToast(`${res.count} satır güncellendi`);
 };
 
 document.getElementById("btnMultiStyle").onclick = () => {
@@ -1237,32 +1460,6 @@ document.getElementById("btnRefreshRaw").onclick = () => {
   box.textContent = bridgeCall("getRawPreview") || "";
 };
 
-const videoEl = document.getElementById("videoPlayer");
-document.getElementById("videoPicker").onchange = (e) => {
-  const file = e.target.files?.[0];
-  if (!file) return;
-  videoEl.src = URL.createObjectURL(file);
-  document.getElementById("videoBox").style.display = "block";
-};
-videoEl.ontimeupdate = () => {
-  if (!appState) return;
-  const ms = videoEl.currentTime * 1000;
-  const active = appState.events.filter(ev => !ev.comment && ms >= ev.startMs && ms <= ev.endMs);
-  document.getElementById("videoSubOverlay").innerHTML = active
-    .map(ev => (ev.text || "").replace(/\{[^}]*\}/g, "").replace(/\\N/g, "<br>"))
-    .join("<br>");
-};
-document.getElementById("btnStampStart").onclick = () => {
-  if (!videoEl.src) { showToast("Önce video seç"); return; }
-  applyNativeJson(bridgeCall("updateEvent", selectedIdx, JSON.stringify({ startMs: Math.round(videoEl.currentTime * 1000) }), true));
-  showToast("Başlangıç videodan alındı");
-};
-document.getElementById("btnStampEnd").onclick = () => {
-  if (!videoEl.src) { showToast("Önce video seç"); return; }
-  applyNativeJson(bridgeCall("updateEvent", selectedIdx, JSON.stringify({ endMs: Math.round(videoEl.currentTime * 1000) }), true));
-  showToast("Bitiş videodan alındı");
-};
-
 document.getElementById("btnOpen").onclick = () => bridgeCall("openFile");
 document.getElementById("btnSave").onclick = () => {
   const enc = document.getElementById("encodingSelect").value;
@@ -1288,6 +1485,447 @@ window.onAndroidBack = () => {
     return true;
   }
   return false;
+};
+
+/* ═══ DUPLICATES / GROUP MANAGER ═══ */
+let dupMode = "plainText";
+
+document.querySelectorAll("[data-dupmode]").forEach(ch => {
+  ch.onclick = () => {
+    document.querySelectorAll("[data-dupmode]").forEach(c => c.classList.remove("active"));
+    ch.classList.add("active");
+    dupMode = ch.dataset.dupmode;
+  };
+});
+
+document.getElementById("btnFindDuplicates").onclick = () => {
+  const raw = bridgeCall("getGroupsJson", dupMode);
+  if (!raw) return;
+  const groups = JSON.parse(raw);
+  const container = document.getElementById("dupGroupsList");
+  container.innerHTML = "";
+  if (groups.length === 0) {
+    container.innerHTML = '<p style="font-size:12px;color:var(--muted);text-align:center;padding:12px">Tekrarlanan grup bulunamadı.</p>';
+    return;
+  }
+  for (const g of groups) {
+    const div = document.createElement("div");
+    div.className = "dup-group";
+    const fxBadge = g.hasFx ? ' <span class="dup-fx">FX</span>' : '';
+    div.innerHTML = `
+      <div class="dup-group-head">
+        <div class="dup-group-info">
+          <div class="dup-group-text">${formatTextPreview(g.sampleText)}</div>
+          <div class="dup-group-meta">
+            <span class="dup-count">${g.count}×</span>
+            ${fxBadge}
+            <span>Stiller: ${g.styles.join(", ")}</span>
+          </div>
+        </div>
+        <div class="dup-actions">
+          <button class="btn sm" data-action="select">Seç</button>
+          <button class="btn sm primary" data-action="replace">Değiştir</button>
+        </div>
+      </div>
+    `;
+    const idxArr = [];
+    for (let i = 0; i < g.indices.length; i++) idxArr.push(g.indices[i]);
+
+    div.querySelector('[data-action="select"]').onclick = () => {
+      multiMode = true;
+      multiSelected = new Set(idxArr);
+      document.getElementById("btnToggleMulti").classList.add("primary");
+      switchTab("lines");
+      renderLines(false);
+      showToast(`${idxArr.length} satır seçildi`);
+    };
+
+    div.querySelector('[data-action="replace"]').onclick = () => {
+      const newText = prompt(`"${g.plainText}" metnini ne ile değiştirmek istiyorsunuz?\n(${g.count} satırda, efekt etiketleri korunur)`, g.plainText);
+      if (newText === null) return;
+      const res = JSON.parse(bridgeCall("batchReplaceText", JSON.stringify(idxArr), newText));
+      applyNativeJson(res.state);
+      showToast(`${res.count} satırda metin değiştirildi`);
+      document.getElementById("btnFindDuplicates").click();
+    };
+    container.appendChild(div);
+  }
+  showToast(`${groups.length} grup bulundu`);
+};
+
+document.getElementById("btnMergeDups").onclick = () => {
+  const res = JSON.parse(bridgeCall("mergeConsecutiveDuplicates"));
+  applyNativeJson(res.state);
+  showToast(`${res.count} ardışık tekrar birleştirildi`);
+};
+
+/* ═══ ENHANCED VIDEO & STAGE PREVIEW (tab-preview) ═══ */
+const pvVideo = document.getElementById("pvVideo");
+const pvSlider = document.getElementById("pvTimelineSlider");
+let pvPlaying = false;
+let pvRafId = null;
+let pvLoopLine = false;
+let pvVirtualTimeMs = 0;
+let pvLastTick = 0;
+
+function pvHasVideo() {
+  return !!(pvVideo.getAttribute("src") || pvVideo.src);
+}
+
+function pvGetTimeMs() {
+  return pvHasVideo() ? pvVideo.currentTime * 1000 : pvVirtualTimeMs;
+}
+
+function pvSetTimeMs(ms) {
+  const clamped = Math.max(0, ms);
+  if (pvHasVideo()) {
+    pvVideo.currentTime = clamped / 1000;
+  } else {
+    pvVirtualTimeMs = clamped;
+    if (pvSlider) pvSlider.value = String(Math.min(Number(pvSlider.max || 60000), Math.round(clamped)));
+  }
+  pvUpdateOverlay();
+}
+
+function jumpToPreviewAtEvent(idx) {
+  if (!appState || !appState.events[idx]) return;
+  selectedIdx = idx;
+  const ev = appState.events[idx];
+  switchTab("preview");
+  pvSetTimeMs(ev.startMs + 20);
+  renderLines(false);
+}
+
+document.getElementById("pvVideoPicker").onchange = (e) => {
+  const file = e.target.files?.[0];
+  if (!file) return;
+  pvVideo.src = URL.createObjectURL(file);
+  pvVideo.style.display = "block";
+  document.getElementById("pvEmptyStageHint").style.display = "none";
+  pvVideo.playbackRate = parseFloat(document.getElementById("pvSpeed").value) || 1;
+  pvVideo.load();
+};
+
+pvVideo.onloadedmetadata = () => {
+  if (pvSlider && pvVideo.duration && isFinite(pvVideo.duration)) {
+    pvSlider.max = String(Math.round(pvVideo.duration * 1000));
+  }
+  pvUpdateOverlay();
+};
+
+document.getElementById("pvSpeed").onchange = (e) => {
+  pvVideo.playbackRate = parseFloat(e.target.value) || 1;
+};
+
+function pvStopPlayback() {
+  if (pvHasVideo() && !pvVideo.paused) pvVideo.pause();
+  pvPlaying = false;
+  pvLoopLine = false;
+  document.getElementById("pvPlayPause").textContent = "▶";
+  document.getElementById("pvLoopLineBtn").classList.remove("primary");
+  if (pvRafId) { cancelAnimationFrame(pvRafId); pvRafId = null; }
+}
+
+function pvStartPlayback(loopCurrent = false) {
+  pvLoopLine = loopCurrent;
+  pvPlaying = true;
+  pvLastTick = performance.now();
+  document.getElementById("pvPlayPause").textContent = "⏸";
+  document.getElementById("pvLoopLineBtn").classList.toggle("primary", loopCurrent);
+  if (pvHasVideo()) {
+    pvVideo.playbackRate = parseFloat(document.getElementById("pvSpeed").value) || 1;
+    pvVideo.play();
+  }
+  pvRenderLoop();
+}
+
+document.getElementById("pvPlayPause").onclick = () => {
+  if (pvPlaying) pvStopPlayback();
+  else pvStartPlayback(false);
+};
+
+document.getElementById("pvLoopLineBtn").onclick = () => {
+  const ev = appState?.events?.[selectedIdx];
+  if (!ev) return;
+  if (pvPlaying && pvLoopLine) {
+    pvStopPlayback();
+  } else {
+    pvSetTimeMs(ev.startMs);
+    pvStartPlayback(true);
+  }
+};
+
+document.getElementById("pvJumpSelected").onclick = () => {
+  const ev = appState?.events?.[selectedIdx];
+  if (!ev) return;
+  pvSetTimeMs(ev.startMs + 20);
+};
+
+document.getElementById("pvPrevLineBtn").onclick = () => {
+  if (!appState?.events?.length) return;
+  selectedIdx = Math.max(0, selectedIdx - 1);
+  pvSetTimeMs(appState.events[selectedIdx].startMs + 20);
+  renderLines(false);
+};
+
+document.getElementById("pvNextLineBtn").onclick = () => {
+  if (!appState?.events?.length) return;
+  selectedIdx = Math.min(appState.events.length - 1, selectedIdx + 1);
+  pvSetTimeMs(appState.events[selectedIdx].startMs + 20);
+  renderLines(false);
+};
+
+pvVideo.onended = () => pvStopPlayback();
+
+pvSlider.oninput = () => {
+  pvSetTimeMs(Number(pvSlider.value));
+};
+
+function pvSeek(deltaSec) {
+  pvSetTimeMs(pvGetTimeMs() + deltaSec * 1000);
+}
+
+function pvFormatTime(sec) {
+  const h = Math.floor(sec / 3600);
+  const m = Math.floor((sec % 3600) / 60);
+  const s = Math.floor(sec % 60);
+  const ms = Math.floor((sec * 1000) % 1000);
+  return `${h}:${String(m).padStart(2,"0")}:${String(s).padStart(2,"0")}.${String(ms).padStart(3,"0")}`;
+}
+
+function pvRenderLoop() {
+  if (!pvPlaying) return;
+  const now = performance.now();
+  const dt = now - pvLastTick;
+  pvLastTick = now;
+
+  if (!pvHasVideo()) {
+    const speed = parseFloat(document.getElementById("pvSpeed").value) || 1;
+    pvVirtualTimeMs += dt * speed;
+    const maxMs = Number(pvSlider?.max || 60000);
+    if (pvVirtualTimeMs >= maxMs && !pvLoopLine) {
+      pvVirtualTimeMs = maxMs;
+      pvStopPlayback();
+    }
+    if (pvSlider) pvSlider.value = String(Math.round(pvVirtualTimeMs));
+  } else if (pvSlider) {
+    pvSlider.value = String(Math.round(pvVideo.currentTime * 1000));
+  }
+
+  if (pvLoopLine && appState?.events?.[selectedIdx]) {
+    const ev = appState.events[selectedIdx];
+    const curMs = pvGetTimeMs();
+    if (curMs >= ev.endMs) {
+      pvSetTimeMs(ev.startMs);
+    }
+  }
+
+  pvUpdateOverlay();
+  if (pvPlaying) pvRafId = requestAnimationFrame(pvRenderLoop);
+}
+
+function pvAssColorToRgba(ass, alphaOverride) {
+  const clean = (ass || "&H00FFFFFF").replace(/^&H/i, "").replace(/&$/, "").padStart(8, "0");
+  const a = parseInt(clean.slice(0, 2), 16) || 0;
+  const b = parseInt(clean.slice(2, 4), 16) || 0;
+  const g = parseInt(clean.slice(4, 6), 16) || 0;
+  const r = parseInt(clean.slice(6, 8), 16) || 0;
+  const opacity = alphaOverride !== undefined ? alphaOverride : (1 - a / 255);
+  return `rgba(${r},${g},${b},${opacity.toFixed(2)})`;
+}
+
+function pvParseInlineTags(rawText, ms, ev, baseScale) {
+  let an = null;
+  let pos = null;
+  let opacity = 1;
+  let bgrColor = null;
+  let overrideFs = null;
+
+  const anM = rawText.match(/\\an([1-9])/);
+  if (anM) an = parseInt(anM[1], 10);
+
+  const posM = rawText.match(/\\pos\(\s*(-?[\d.]+)\s*,\s*(-?[\d.]+)\s*\)/);
+  if (posM) pos = { x: parseFloat(posM[1]), y: parseFloat(posM[2]) };
+
+  const moveM = rawText.match(/\\move\(\s*(-?[\d.]+)\s*,\s*(-?[\d.]+)\s*,\s*(-?[\d.]+)\s*,\s*(-?[\d.]+)(?:\s*,\s*(-?[\d.]+)\s*,\s*(-?[\d.]+))?\s*\)/);
+  if (moveM) {
+    const x1 = parseFloat(moveM[1]), y1 = parseFloat(moveM[2]);
+    const x2 = parseFloat(moveM[3]), y2 = parseFloat(moveM[4]);
+    const t1 = moveM[5] !== undefined ? parseFloat(moveM[5]) : 0;
+    const t2 = moveM[6] !== undefined ? parseFloat(moveM[6]) : Math.max(1, ev.endMs - ev.startMs);
+    const rel = ms - ev.startMs;
+    const p = t2 <= t1 ? 1 : Math.max(0, Math.min(1, (rel - t1) / (t2 - t1)));
+    pos = { x: x1 + (x2 - x1) * p, y: y1 + (y2 - y1) * p };
+  }
+
+  const fadM = rawText.match(/\\fad\(\s*(\d+)\s*,\s*(\d+)\s*\)/);
+  if (fadM) {
+    const fin = parseInt(fadM[1], 10), fout = parseInt(fadM[2], 10);
+    const elapsed = ms - ev.startMs;
+    const remain = ev.endMs - ms;
+    if (fin > 0 && elapsed < fin) opacity = Math.min(opacity, Math.max(0, elapsed / fin));
+    if (fout > 0 && remain < fout) opacity = Math.min(opacity, Math.max(0, remain / fout));
+  }
+
+  const fsM = rawText.match(/\\fs(\d+(?:\.\d+)?)/);
+  if (fsM) overrideFs = parseFloat(fsM[1]);
+
+  const colM = rawText.match(/\\(?:1c|c)&H([0-9A-Fa-f]{6,8})&?/);
+  if (colM) bgrColor = "&H" + (colM[1].length === 6 ? "00" + colM[1] : colM[1]);
+
+  let html = "";
+  let i = 0;
+  let openTags = [];
+  const closeAll = () => {
+    while (openTags.length) html += `</${openTags.pop()}>`;
+  };
+
+  while (i < rawText.length) {
+    if (rawText[i] === "{") {
+      const end = rawText.indexOf("}", i);
+      if (end !== -1) {
+        const block = rawText.slice(i + 1, end);
+        if (/\\i1\b/.test(block)) { html += "<i>"; openTags.push("i"); }
+        if (/\\i0\b/.test(block)) { html += "</i>"; }
+        if (/\\b1\b/.test(block)) { html += "<b>"; openTags.push("b"); }
+        if (/\\b0\b/.test(block)) { html += "</b>"; }
+        if (/\\u1\b/.test(block)) { html += "<u>"; openTags.push("u"); }
+        if (/\\u0\b/.test(block)) { html += "</u>"; }
+        if (/\\s1\b/.test(block)) { html += "<s>"; openTags.push("s"); }
+        if (/\\s0\b/.test(block)) { html += "</s>"; }
+        i = end + 1;
+        continue;
+      }
+    }
+    const ch = rawText[i];
+    if (ch === "\\" && (rawText[i + 1] === "N" || rawText[i + 1] === "n")) {
+      html += "<br>";
+      i += 2;
+      continue;
+    }
+    if (ch === "\\" && rawText[i + 1] === "h") {
+      html += "&nbsp;";
+      i += 2;
+      continue;
+    }
+    html += ch === "&" ? "&amp;" : ch === "<" ? "&lt;" : ch === ">" ? "&gt;" : ch;
+    i++;
+  }
+  closeAll();
+  return { an, pos, opacity, bgrColor, overrideFs, html };
+}
+
+function pvUpdateOverlay() {
+  if (!appState) return;
+  const ms = pvGetTimeMs();
+  const timeDisp = document.getElementById("pvTimeDisplay");
+  if (timeDisp) timeDisp.textContent = pvFormatTime(ms / 1000);
+
+  const wrap = document.getElementById("pvVideoWrap");
+  const layer = document.getElementById("pvSubLayer");
+  if (!wrap || !layer) return;
+  layer.innerHTML = "";
+
+  const stageW = wrap.clientWidth || 360;
+  const stageH = wrap.clientHeight || 202;
+  const resX = appState.playResX || 1920;
+  const resY = appState.playResY || 1080;
+  const scaleX = stageW / resX;
+  const scaleY = stageH / resY;
+  const userScale = (parseInt(document.getElementById("pvFontScale")?.value || "100", 10)) / 100;
+  const scaleValEl = document.getElementById("pvScaleVal");
+  if (scaleValEl) scaleValEl.textContent = String(Math.round(userScale * 100));
+  const bgOp = (parseInt(document.getElementById("pvBgOpacity")?.value || "0", 10)) / 100;
+
+  const active = appState.events.filter(ev => !ev.comment && ms >= ev.startMs && ms <= ev.endMs);
+  const lineContainer = document.getElementById("pvActiveLinesContainer");
+  const countSpan = document.getElementById("pvActiveCount");
+  if (countSpan) countSpan.textContent = active.length > 0 ? `(${active.length} aktif)` : "";
+  if (lineContainer) lineContainer.innerHTML = "";
+
+  for (const ev of active) {
+    const st = appState.styles.find(s => s.Name === ev.style) || appState.styles[0] || {};
+    const parsed = pvParseInlineTags(ev.text || "", ms, ev, scaleY);
+    const alignment = parsed.an || parseInt(st.Alignment || "2", 10) || 2;
+
+    const isBold = st.Bold === "-1" || st.Bold === "1";
+    const isItalic = st.Italic === "-1" || st.Italic === "1";
+    const pColor = pvAssColorToRgba(parsed.bgrColor || st.PrimaryColour);
+    const oColor = pvAssColorToRgba(st.OutlineColour);
+    const bColor = pvAssColorToRgba(st.BackColour);
+    const outlinePx = Math.max(0.8, parseFloat(st.Outline || "2") * scaleY * 1.1);
+    const fontSizeAss = parsed.overrideFs || parseFloat(st.Fontsize || "58");
+    const fontSizePx = Math.max(9, fontSizeAss * scaleY * userScale);
+
+    const textEl = document.createElement("div");
+    textEl.className = "pv-sub-line";
+    textEl.innerHTML = parsed.html;
+    textEl.style.fontSize = fontSizePx.toFixed(1) + "px";
+    textEl.style.fontFamily = st.Fontname || "Arial, sans-serif";
+    textEl.style.fontWeight = isBold ? "700" : "400";
+    textEl.style.fontStyle = isItalic ? "italic" : "normal";
+    textEl.style.color = pColor;
+    textEl.style.opacity = parsed.opacity.toFixed(3);
+    textEl.style.textShadow = `-${outlinePx}px -${outlinePx}px 0 ${oColor}, ${outlinePx}px -${outlinePx}px 0 ${oColor}, -${outlinePx}px ${outlinePx}px 0 ${oColor}, ${outlinePx}px ${outlinePx}px 0 ${oColor}, 0 2px 4px ${bColor}`;
+    textEl.style.backgroundColor = bgOp > 0 ? `rgba(0,0,0,${bgOp.toFixed(2)})` : "transparent";
+    textEl.style.borderRadius = "4px";
+
+    const hAlign = [1,4,7].includes(alignment) ? "left" : [2,5,8].includes(alignment) ? "center" : "right";
+    textEl.style.textAlign = hAlign;
+
+    if (parsed.pos) {
+      textEl.style.position = "absolute";
+      textEl.style.left = (parsed.pos.x * scaleX).toFixed(1) + "px";
+      textEl.style.top = (parsed.pos.y * scaleY).toFixed(1) + "px";
+      const tx = [1,4,7].includes(alignment) ? "0%" : [2,5,8].includes(alignment) ? "-50%" : "-100%";
+      const ty = [7,8,9].includes(alignment) ? "0%" : [4,5,6].includes(alignment) ? "-50%" : "-100%";
+      textEl.style.transform = `translate(${tx}, ${ty})`;
+      textEl.style.maxWidth = "none";
+      textEl.style.whiteSpace = "nowrap";
+      layer.appendChild(textEl);
+    } else {
+      const mL = (parseFloat(st.MarginL || "30") * scaleX).toFixed(1);
+      const mR = (parseFloat(st.MarginR || "30") * scaleX).toFixed(1);
+      const mV = (parseFloat(st.MarginV || "35") * scaleY).toFixed(1);
+      const box = document.createElement("div");
+      box.style.cssText = `position:absolute;inset:0;display:flex;padding:${mV}px ${mR}px ${mV}px ${mL}px;pointer-events:none;`;
+      box.style.justifyContent = hAlign === "left" ? "flex-start" : hAlign === "center" ? "center" : "flex-end";
+      box.style.alignItems = [7,8,9].includes(alignment) ? "flex-start" : [4,5,6].includes(alignment) ? "center" : "flex-end";
+      box.appendChild(textEl);
+      layer.appendChild(box);
+    }
+
+    if (lineContainer) {
+      const lc = document.createElement("div");
+      lc.className = "line-card" + (ev.idx === selectedIdx ? " selected" : "");
+      lc.style.marginBottom = "4px";
+      lc.innerHTML = `<div class="line-body"><div class="line-meta"><span>#${ev.idx+1} • ${ev.style}</span><span class="line-times">${ev.startStr} → ${ev.endStr}</span></div><div class="line-text">${formatTextPreview(ev.text)}</div></div>`;
+      lc.onclick = () => openEditor(ev.idx);
+      lineContainer.appendChild(lc);
+    }
+  }
+}
+
+pvVideo.addEventListener("timeupdate", () => {
+  if (pvSlider && pvHasVideo()) pvSlider.value = String(Math.round(pvVideo.currentTime * 1000));
+  pvUpdateOverlay();
+});
+pvVideo.addEventListener("seeked", pvUpdateOverlay);
+document.getElementById("pvFontScale").oninput = pvUpdateOverlay;
+document.getElementById("pvBgOpacity").oninput = pvUpdateOverlay;
+if (window.ResizeObserver) {
+  new ResizeObserver(() => pvUpdateOverlay()).observe(document.getElementById("pvVideoWrap"));
+}
+
+document.getElementById("pvStampStart").onclick = () => {
+  const ms = Math.round(pvGetTimeMs());
+  applyNativeJson(bridgeCall("updateEvent", selectedIdx, JSON.stringify({ startMs: ms }), true));
+  showToast("Başlangıç zamandan alındı");
+};
+document.getElementById("pvStampEnd").onclick = () => {
+  const ms = Math.round(pvGetTimeMs());
+  applyNativeJson(bridgeCall("updateEvent", selectedIdx, JSON.stringify({ endMs: ms }), true));
+  showToast("Bitiş zamandan alındı");
 };
 
 /* Init from Native Kotlin Engine */
